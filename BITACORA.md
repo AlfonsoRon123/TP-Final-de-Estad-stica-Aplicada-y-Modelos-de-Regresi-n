@@ -11,31 +11,126 @@ Plantilla de cada entrada:
 - **Decisiones y por qué:**
 - **Próximo paso:**
 
+**Estado:** Fase 0 (datos) y Fase 1 (inferencia y ANOVA) terminadas. Esta bitácora se actualiza al cerrar cada fase.
+
 ---
 
 ## Entrada 1: Marco del problema e hipótesis
-_Qué pregunta quiero responder, por qué elegí este dataset, quién es T, quién es Y,
-y qué hipótesis (H0 / H1) voy a poner a prueba._
+
+- **Fecha:** 06/12/2026 a 07/12/2026 (sprint 1: elección de dataset, estructura y Fase 0)
+- **Objetivo del sprint:** definir la pregunta, elegir un dataset que sirva para las 5 fases y dejar los datos limpios.
+
+**Pregunta de investigación (causal):** ¿hacer actividad física reduce la probabilidad de tener enfermedad
+cardiovascular, una vez que tenemos en cuenta las demás características del paciente?
+
+- **Tratamiento T:** `active` (1 = hace actividad física, 0 = sedentario).
+- **Resultado Y:** `cardio` (1 = tiene enfermedad cardiovascular, 0 = no).
+- **Posibles confusores:** edad, sexo, peso/IMC, altura, colesterol, glucosa, fumar, alcohol.
+
+**Por qué este dataset (Cardiovascular Disease, Kaggle):**
+- Datos reales de exámenes médicos: 70.000 pacientes y 11 variables útiles (cumple N ≥ 1.500 y ≥ 10 variables).
+- Mezcla de tipos de variables: continuas (edad, peso, presión), ordinales (colesterol, glucosa) y binarias (fuma, active, cardio).
+- Tiene un tratamiento y un resultado naturales para la parte causal, y confusores medidos.
+- `cardio` está balanceada 50/50, lo que sirve para el torneo de modelos de la Fase 3.
+
+**Hipótesis de trabajo:**
+- **Asociación (Fase 1):** H₀: el % de enfermos es igual en activos y sedentarios. H₁: es distinto.
+- **Causal (Fase 4):** H₀: el efecto causal promedio (ATE) de `active` sobre `cardio` es 0. H₁: es distinto de 0
+  (esperamos que sea negativo: el ejercicio reduciría el riesgo).
+
+**Qué hice:**
+- Estructura del repo (data, notebooks, src, app, tests), README y requirements.
+- Fase 0: carga, diccionario de variables, limpieza de valores imposibles (se conservó el 98% de los datos) y EDA.
+- Fase 1: test de asociación T-Y, búsqueda de confusores y ANOVA.
+
+**Resultados clave hasta ahora:**
+- Activos: 48,5% de enfermos; sedentarios: 53,3%. Diferencia −4,7 puntos (IC 95%: −5,7 a −3,8), χ² p ≈ 7·10⁻²³,
+  pero V de Cramér = 0,04 (asociación débil).
+- Activos y sedentarios son muy parecidos en todas las demás variables (todos los efectos con T son d < 0,05, V < 0,03).
+
+**Próximo paso:** Fase 2 (regresión lineal con diagnóstico de supuestos y PCA).
+
+---
 
 ## Entrada 2: Matriz de supuestos y decisiones
-_Tabla con cada test o modelo, el supuesto que necesita, cómo lo verifiqué,
-si se cumplió y qué hice si no se cumplió._
+_Tabla con cada técnica, el supuesto que necesita, cómo lo verifiqué, si se cumplió y qué hice._
 
 | Técnica | Supuesto | Cómo lo chequeé | ¿Se cumple? | Decisión |
 |---|---|---|---|---|
 | Limpieza (Fase 0) | Los registros con valores imposibles se pierden al azar (MCAR) | Comparé % de `cardio` y `active` entre filas descartadas y conservadas | **No**: descartadas tienen 75% de enfermos vs 50% (más bien MAR) | Se eliminan igual (1.390 filas, 2%): no se puede recuperar el valor real y `active` está balanceada (82% vs 80%). Limitación declarada. |
+| Limpieza (Fase 0) | Rangos clínicos fijados antes de mirar cuántas filas se pierden | Rangos definidos en la tabla del paso 3 antes de contar | Sí | Evita "acomodar" el criterio al resultado. |
+| Chi-cuadrado (`active` vs `cardio` y confusores categóricos) | Frecuencias esperadas ≥ 5 en todas las celdas | Tabla de esperados en el notebook (mínima ≈ 6.674 en la tabla principal) | Sí | Chi-cuadrado de independencia + V de Cramér como tamaño de efecto. |
+| Tests de 2 grupos (edad, altura) | Normalidad aproximada | Triangulación: skew −0,31 y 0,02, curtosis, Q-Q | Sí (skew en [−1, 1]) | t de Welch + IC 95% + d de Cohen. |
+| Test de 2 grupos (peso) | Normalidad aproximada | Skew 0,99 (justo en el límite), Q-Q con cola derecha | Dudoso | Se hicieron **t de Welch y Mann-Whitney**: coinciden, la conclusión es robusta. |
+| Test de 2 grupos (IMC) | Normalidad aproximada | Skew 1,35, curtosis 4,5, cola derecha en el Q-Q | **No** | Mann-Whitney (no paramétrico, usa rangos). |
+| Tests de 2 grupos | Igualdad de varianzas | Levene (p < 0,05 en todos los contrastes vs `cardio`) | No siempre | Se usa siempre **t de Welch** (no supone varianzas iguales) en vez del t de Student clásico. |
+| Normalidad en general | Que el test de Shapiro-Wilk sea útil | Shapiro sobre las 4 continuas | **No sirve con N ≈ 68.000**: rechaza todo, incluso altura (skew 0,02) | Se decide por triangulación, no por Shapiro (ver entrada 3). |
+| ANOVA edad ~ colesterol | Normalidad de los **residuos** | Skew −0,28, curtosis −0,79, Q-Q de residuos | Sí | Se puede usar la versión paramétrica. |
+| ANOVA edad ~ colesterol | Igualdad de varianzas entre los 3 grupos | Levene: p ≈ 10⁻¹⁰¹ | **No** | **ANOVA de Welch + post-hoc Games-Howell**. ANOVA clásico y Kruskal-Wallis solo como comparación (los tres coinciden). |
+| Todos los tests | Muchas comparaciones inflan el error tipo I | ~20 tests; Bonferroni α/20 = 0,0025 | Parcial | Las conclusiones principales se mantienen; varias diferencias minúsculas según `active` dejarían de ser significativas. Se reporta siempre tamaño de efecto. |
+| Selección de confusores | Que la estadística alcance para elegirlos | Dos filtros: asociado con T y con Y | No alcanza | Sexo entra por teoría aunque no pasó los filtros; colesterol, glucosa y peso/IMC pueden ser **mediadores**: se decide con el DAG en la Fase 4. |
+
+---
 
 ## Entrada 3: Autopsia de experimentos fallidos (mínimo 2)
 _Qué probé que NO funcionó, por qué creo que falló y qué aprendí de eso._
 
-### Experimento fallido 1
+### Experimento fallido 1: decidir normalidad con Shapiro-Wilk
+- **Qué probé:** usar Shapiro-Wilk para decidir si cada variable continua es normal.
+- **Qué pasó:** rechazó la normalidad en **todas**: edad (p ≈ 10⁻⁷⁷), altura (p ≈ 10⁻⁴⁴), peso y IMC.
+  Pero la altura tiene asimetría 0,02, o sea que es prácticamente simétrica. Además scipy avisa que con N > 5.000
+  el p-valor ni siquiera es exacto.
+- **Por qué falló:** con 68.586 datos el test tiene tanta potencia que detecta desvíos minúsculos que no afectan
+  a los tests que vamos a usar (y por el Teorema Central del Límite las medias se comportan como normales igual).
+- **Qué aprendí / qué cambié:** la normalidad se decide por **triangulación** (asimetría en [−1, 1], curtosis y Q-Q,
+  mirando las colas), como pide la cátedra. El experimento quedó en el notebook (sección 1.2).
 
-### Experimento fallido 2
+### Experimento fallido 2: ANOVA clásico para edad según colesterol
+- **Qué probé:** comparar la edad media entre los 3 niveles de colesterol con el ANOVA clásico de un factor.
+- **Qué pasó:** los residuos eran razonablemente normales, pero el test de Levene dio p ≈ 10⁻¹⁰¹:
+  el grupo de colesterol "muy alto" tiene menos dispersión (desvío 5,8 vs 6,8 años).
+- **Por qué falló:** el ANOVA clásico supone que las varianzas de todos los grupos son iguales, y acá no lo son.
+- **Qué aprendí / qué cambié:** seguí el árbol de decisión y usé **ANOVA de Welch + Games-Howell**. El ANOVA clásico
+  quedó solo como comparación. Esta vez las conclusiones coincidieron, pero no siempre pasa.
+
+### Problema técnico: pandas 3 bloqueado en Windows
+- **Qué pasó:** al instalar las librerías en el `.venv`, Smart App Control de Windows bloqueó pandas 3.x.
+- **Qué cambié:** fijé `pandas<3` en `requirements.txt`. El notebook corre completo con Python 3.12 y pandas 2.3.
+
+---
 
 ## Entrada 4: Debate causal (DAG)
 _El dibujo del DAG, por qué cada flecha, qué variables controlo (confusores),
 cuáles NO controlo (mediadores, colisionadores) y por qué._
 
+_(Pendiente: Fase 4. Insumo de la Fase 1: edad y sexo son confusores "seguros"; colesterol, glucosa y peso/IMC
+pueden ser confusores o mediadores, y eso se decide acá.)_
+
+---
+
 ## Entrada 5: Uso ético de la IA
 _Qué prompts usé, en qué me ayudó la IA, qué alucinaciones o errores le detecté
 y cómo los verifiqué (tests, documentación, comparando resultados)._
+
+**Cómo usé la IA (Claude):**
+- Le pedí que leyera el sitio de la materia y el enunciado, y que armara un mapa de qué hay que hacer en cada fase.
+- Elegimos juntos el dataset entre varias opciones que cumplieran los requisitos.
+- Fuimos **paso por paso**: la IA escribía cada sección del notebook con su explicación teórica y yo la corría,
+  la leía y preguntaba lo que no entendía antes de pasar a la siguiente.
+- Ejemplos de prompts: "hagamos la carpeta y creá los archivos", "hagamos la fase 1 pero explicame todo, no des
+  por sentado que ya sé algo", "andá completando la bitácora a medida que avanzamos".
+
+**Errores de la IA detectados y cómo los verifiqué:**
+- **Afirmación sobre el sexo:** en un resumen se había dicho que todas las variables daban asociadas a `cardio`.
+  Al contrastarlo con la salida del notebook se corrigió: el sexo **no** es significativo vs `cardio` (p = 0,065),
+  y fumar y alcohol son significativos pero con efecto mínimo (V de Cramér 0,016 y 0,009).
+- **Comparaciones múltiples:** la primera versión de las conclusiones decía que con Bonferroni "todo se mantiene".
+  Al revisar los p-valores contra α/20 = 0,0025 se vio que varias diferencias según `active` (edad, altura, IMC,
+  colesterol, glucosa) dejarían de ser significativas, y se corrigió el texto.
+- **Versiones de librerías:** en un script de prueba, el código de la IA usaba nombres de columnas de pingouin de versiones viejas
+  (`p-unc`); en pingouin 0.7 se llama `p_unc`. Se detectó al correr el código y se ajustó.
+- **No asumir:** el dataset no dice qué código de `gender` es cada sexo. En vez de suponerlo, se verificó con los
+  datos (el grupo 2 mide ~8,6 cm más → 2 = hombre).
+
+**Cómo verifico en general:** el notebook tiene que correr completo (*Restart & Run All*) en mi `.venv`;
+cada número que aparece en un texto o resumen lo comparo contra la salida de la celda correspondiente.
