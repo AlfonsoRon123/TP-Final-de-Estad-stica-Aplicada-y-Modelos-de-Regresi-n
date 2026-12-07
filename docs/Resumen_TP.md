@@ -883,6 +883,73 @@ Ejemplo perfecto de que asociación ≠ causalidad.
 - Como los grupos están muy balanceados, esperamos que **ajustar no cambie mucho** el efecto de −4,7 puntos.
 - **Comparaciones múltiples:** hicimos ~20 tests; con Bonferroni (α/20 = 0,0025) las conclusiones principales se mantienen.
 
+### La sección 1.6 (ANOVA) explicada en criollo, celda por celda
+
+**¿Qué quiero saber?** Si la gente con colesterol más alto es, en promedio, más grande de edad.
+Tengo 3 grupos (colesterol normal, alto y muy alto) y comparo la **edad promedio** de cada uno.
+
+**¿Por qué me importa para el TP?** Porque edad y colesterol son mis dos "sospechosos" más fuertes de
+confusor. Si están conectados entre sí, en la Fase 4 los tengo que tener en cuenta **juntos**.
+Y además el enunciado pide un ANOVA.
+
+**¿Por qué no hago 3 t-tests (1 vs 2, 1 vs 3, 2 vs 3)?** Porque cada test tiene 5% de chance de "falsa alarma",
+y con 3 tests la chance de que salte al menos una sube a ~14%. El ANOVA hace **una sola pregunta** para los 3 grupos.
+
+**Celda 1: los números de cada grupo**
+
+| Colesterol | Edad promedio | Desvío (cuánto varía la edad) | Cantidad de personas |
+|---|---|---|---|
+| 1 normal | 52,8 | 6,8 | 51.426 |
+| 2 alto | 53,7 | 6,6 | 9.296 |
+| 3 muy alto | 56,2 | 5,8 | 7.864 |
+
+A ojo ya se ve: **más colesterol, más edad**. El grupo 3 es unos 3,4 años mayor que el 1.
+Y el grupo 3 tiene un desvío más chico (5,8): sus edades están más "apretadas".
+
+**Celda 1 (sigue): ¿los "residuos" tienen forma de campana?** Un residuo es la edad de cada persona menos el promedio
+de su grupo (cuánto se aleja cada uno de su grupo). El ANOVA pide que esos residuos tengan forma de campana.
+Dio asimetría **−0,28** (dentro de −1 a 1, bien) y curtosis **−0,79** (colas un poco más "flacas" que la normal,
+eso no molesta). El gráfico Q-Q se ve razonable. → **Aceptamos que tienen forma de campana.**
+
+**Celda 1 (sigue): Levene, ¿los grupos tienen la misma dispersión?** Dio **p ≈ 10⁻¹⁰¹** (cero, en la práctica).
+→ **No**, las dispersiones son distintas (justamente el grupo 3 está más apretado).
+Según el árbol de la cátedra: campana sí + dispersión distinta → **ANOVA de Welch** + post-hoc **Games-Howell**.
+
+**Celda 2: los tres ANOVA**
+
+- **ANOVA clásico:** F = 902. Lo mostramos solo para comparar (supone dispersiones iguales, y eso no se cumple).
+- **ANOVA de Welch** (el que corresponde): F = 1.112, p ≈ 0.
+- **Kruskal-Wallis** (versión con rangos, de control): H = 1.752, p ≈ 0.
+
+¿Qué es **F**? La diferencia **entre** los promedios de los grupos dividida por cuánto varía la gente **dentro** de cada
+grupo. Un F de 1.000 dice que las diferencias entre grupos son muchísimo más grandes de lo que daría el azar.
+**Los tres dicen lo mismo** → la conclusión es firme: la edad promedio **no es igual** en los 3 grupos.
+
+**Celda 2 (sigue): η² = 0,026.** Es la parte de toda la variación de edades que se explica por el grupo de colesterol:
+**2,6%**. El otro 97,4% depende de otras cosas. Es un efecto **chico**: la diferencia es real, pero el colesterol
+"explica" poco de la edad.
+
+**Celda 3: Games-Howell, ¿qué grupos difieren?** El ANOVA solo dice "alguno es distinto". Games-Howell compara
+de a pares, sin suponer dispersiones iguales y corrigiendo la falsa alarma:
+
+| Par | Diferencia de edad | p | ¿Difieren? | Tamaño (Hedges) |
+|---|---|---|---|---|
+| 1 vs 2 | 0,9 años | ≈ 0 | sí | 0,13 (chico) |
+| 1 vs 3 | 3,4 años | ≈ 0 | sí | 0,51 (mediano) |
+| 2 vs 3 | 2,5 años | ≈ 0 | sí | 0,40 (chico-mediano) |
+
+**Los 3 pares son distintos**, y el salto grande está en el grupo 3 (colesterol muy alto).
+
+**¿Qué concluyo?** La edad sube con el colesterol (52,8 → 53,7 → 56,2). Es real pero chico (η² = 0,026).
+El ANOVA no dice quién causa a quién: que la edad sube el colesterol lo sé por conocimiento (el colesterol no te
+hace más viejo). Para la Fase 4: edad y colesterol están conectados, así que en el DAG la flecha va de **edad → colesterol**.
+
+**Para decirlo en el oral:** *"En la 1.6 comparé la edad promedio entre los tres niveles de colesterol. Usé ANOVA porque
+son tres grupos y así evito la inflación de alfa. Los residuos tenían forma de campana pero Levene mostró que las
+dispersiones eran distintas, así que usé ANOVA de Welch con Games-Howell. Dio que la edad sube con el colesterol,
+de 52,8 a 56,2 años, y los tres pares difieren. Pero η² es 0,026: el efecto es chico. Me sirve para el DAG: edad y
+colesterol están conectados, así que los controlo juntos."*
+
 # 10. Glosario de símbolos
 
 | Símbolo | Se lee | Qué es |
