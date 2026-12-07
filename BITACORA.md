@@ -11,7 +11,7 @@ Plantilla de cada entrada:
 - **Decisiones y por qué:**
 - **Próximo paso:**
 
-**Estado:** Fases 0, 1, 2 y 3 (torneo de modelos) terminadas. Sigue la Fase 4 (causalidad). Esta bitácora se actualiza al cerrar cada fase.
+**Estado:** Fases 0 a 4 terminadas y conclusiones generales escritas (notebook completo). Falta la web app y las slides de la defensa. Esta bitácora se actualiza al cerrar cada fase.
 
 ---
 
@@ -48,6 +48,8 @@ cardiovascular, una vez que tenemos en cuenta las demás características del pa
   pasaron al **Anexo A** al final del notebook, y la teoría larga quedó en `docs/Resumen_TP.md`.
 - Fase 2B (07/12/2026): PCA de las 6 variables continuas, ajustado solo en Train (split 80/20 estratificado, reutilizable en la Fase 3).
 - Fase 3 (07/12/2026): torneo de 4 modelos (logística, Naive Bayes, árbol podado, Random Forest) con 5-fold CV estratificada en Train y evaluación final única en Test.
+- Fase 4 (07/12/2026): DAG, criterio backdoor, regresión ajustada, G-computation, IPW, DoWhy con 3 refutaciones, E-value y Double ML (LinearDML y CausalForestDML).
+- Sección 5: conclusiones generales del notebook.
 
 **Resultados clave hasta ahora:**
 - Activos: 48,5% de enfermos; sedentarios: 53,3%. Diferencia −4,7 puntos (IC 95%: −5,7 a −3,8), χ² p ≈ 7·10⁻²³,
@@ -61,8 +63,10 @@ cardiovascular, una vez que tenemos en cuenta las demás características del pa
 - Torneo (Test): Random Forest ROC-AUC 0,798 > logística 0,792 > árbol podado 0,775 > Naive Bayes 0,766. Logística: `active`
   OR = 0,79 (IC 0,75 a 0,83), asociación ajustada. Umbral por costos (FN = 3 × FP): 0,26; recall sube de 0,69 a 0,91 y el costo
   total baja de 7.933 a 6.017. Variable más importante (permutación): presión alta. `active` casi no ayuda a predecir.
+- **Efecto causal (ATE):** ≈ −4,4 puntos porcentuales (regresión −4,41 [−5,3; −3,5]; G-computation −4,40; IPW −4,45;
+  LinearDML −4,36 [−5,27; −3,45]) vs −4,74 crudo. Pasa las 3 refutaciones de DoWhy. E-value 1,40 (frágil a confusión oculta).
 
-**Próximo paso:** Fase 4 (DAG, DoWhy y EconML).
+**Próximo paso:** web app con los 3 módulos y slides de la defensa.
 
 ---
 
@@ -99,6 +103,11 @@ _Tabla con cada técnica, el supuesto que necesita, cómo lo verifiqué, si se c
 | Árbol (CART) | No sobreajustar | Árbol sin límite: 15.263 hojas, acierto Train 1,00, AUC CV 0,64 | **No** | Poda por costo-complejidad con CV: 7 hojas, AUC CV 0,78. |
 | Umbral de decisión | Errores con el mismo costo (umbral 0,5) | En salud, un falso negativo es peor | **No** | Costo FN = 3 × FP → umbral 0,26 (teórico 0,25). |
 | Importancia de variables | MDI no sesgada | Comparación MDI (Train) vs permutación (Test) | **No**: `ap_lo` 0,16 por MDI y 0,004 por permutación | Se reporta permutación en Test como referencia. |
+| Causal: ajuste | Criterio backdoor | DAG + `identify_effect` de DoWhy | Sí: Z = {edad, sexo, fuma, alcohol} | Se ajusta solo por Z; los mediadores (IMC, colesterol, glucosa, presión) no, para estimar el efecto total. |
+| Causal: positividad | 0,05 ≤ e(Z) ≤ 0,95 | Rango del propensity score | Sí (0,79 a 0,86) | IPW sin recortar pesos. |
+| Causal: consistencia entre métodos | Regresión e IPW difieren < 15% | Comparación directa | Sí (1,1%) | No hace falta revisar soporte común. |
+| Causal: sin confusores ocultos | No verificable con datos | E-value | Frágil (1,40) | Se declara como limitación principal; conclusión prudente. |
+| Causal: estabilidad | El efecto no depende de un artefacto | Refutaciones DoWhy (causa común aleatoria, placebo, subconjunto 80%) | Sí (p 0,41; 0,47; 0,40) | Semáforo verde en las tres. |
 | Selección de confusores | Que la estadística alcance para elegirlos | Dos filtros: asociado con T y con Y | No alcanza | Sexo entra por teoría aunque no pasó los filtros; colesterol, glucosa y peso/IMC pueden ser **mediadores**: se decide con el DAG en la Fase 4. |
 
 ---
@@ -148,8 +157,34 @@ _Qué probé que NO funcionó, por qué creo que falló y qué aprendí de eso._
 _El dibujo del DAG, por qué cada flecha, qué variables controlo (confusores),
 cuáles NO controlo (mediadores, colisionadores) y por qué._
 
-_(Pendiente: Fase 4. Insumo de la Fase 1: edad y sexo son confusores "seguros"; colesterol, glucosa y peso/IMC
-pueden ser confusores o mediadores, y eso se decide acá.)_
+- **Fecha:** 07/12/2026 (sprint de la Fase 4)
+
+**El DAG que usamos** (está dibujado en la sección 4.1 del notebook):
+- `active` → `cardio` (el efecto que queremos medir).
+- **Confusores** (causan el ejercicio y la enfermedad): edad, sexo, fuma, alcohol → `active` y → `cardio`.
+- **Mediadores** (el ejercicio los cambia y ellos cambian el riesgo): `active` → IMC, colesterol, glucosa, presión → `cardio`.
+- Además: edad → IMC, colesterol y presión; IMC → presión.
+
+**Por qué cada decisión:**
+- **Edad y sexo:** el ejercicio no los puede cambiar, y los dos influyen en el riesgo cardíaco y en los hábitos. Confusores seguros.
+  El sexo entra por teoría aunque en la Fase 1 no pasó los filtros estadísticos.
+- **Fuma y alcohol:** son hábitos que se suelen tomar como previos o paralelos al ejercicio (mismo "estilo de vida") y afectan el
+  riesgo. Los tratamos como confusores.
+- **IMC, colesterol, glucosa y presión:** el ejercicio los puede bajar, así que están **en el camino** del efecto. Si los ajustamos,
+  estimaríamos solo el efecto directo y "borraríamos" parte del efecto total. **No se ajustan.**
+- **Colisionadores:** no hay ninguno medido (por ejemplo, "estar internado" sería uno si estuviera en los datos). No se ajustan nunca.
+
+**Debate (lo que no es seguro):**
+- Un colesterol alto podría ser **causa** de empezar a hacer ejercicio (indicación médica). Ahí sería confusor, no mediador.
+  Lo chequeamos: ajustando también por los "mediadores" el efecto queda igual (−4,47 vs −4,41 puntos, Anexo A.8), así que esta
+  duda **no cambia la conclusión**.
+- En la Fase 2 vimos que `active` no se asocia con la presión, y el efecto ajustado por mediadores no cambia: en estos datos el
+  ejercicio **no parece actuar a través** de IMC, colesterol, glucosa o presión.
+- Faltan confusores importantes (dieta, nivel socioeconómico, estrés). El **E-value de 1,40** dice que uno moderado alcanzaría para
+  explicar el efecto. Por eso la conclusión causal es **prudente**.
+
+**Resultado:** ATE ≈ −4,4 puntos (de ~53% a ~49% de enfermedad), consistente en 5 métodos y en las 3 refutaciones.
+El CATE (CausalForestDML) sugiere más beneficio en hombres (−5,3) y fumadores (−6,3) y menos en menores de 45 (−2,9), con cautela.
 
 ---
 
@@ -188,3 +223,24 @@ y cómo los verifiqué (tests, documentación, comparando resultados)._
 
 **Cómo verifico en general:** el notebook tiene que correr completo (*Restart & Run All*) en mi `.venv`;
 cada número que aparece en un texto o resumen lo comparo contra la salida de la celda correspondiente.
+
+---
+
+## Resumen Scrum del proyecto
+
+Cada fase del TP se trabajó como un sprint corto: objetivo, trabajo, revisión (correr el notebook entero y verificar números)
+y retrospectiva (qué falló y qué cambiamos, registrado en las entradas 2, 3 y 5).
+
+| Sprint | Fecha | Objetivo | Entregable | Revisión |
+|---|---|---|---|---|
+| 1 | 06/12/2026 | Elegir dataset y armar el repo | Estructura, README, requirements | Repo en GitHub |
+| 2 | 07/12/2026 | Fase 0: carga, limpieza y EDA | Secciones 0.1 a 0.5 | Notebook corre entero |
+| 3 | 07/12/2026 | Fase 1: inferencia y ANOVA | Sección 1 + entradas 1, 2, 3 y 5 | Números verificados contra salidas |
+| 4 | 07/12/2026 | Fase 2: regresión y PCA | Secciones 2.0 a 2.8 + Anexo A | Recorte del cuerpo a pedido (lo secundario al anexo) |
+| 5 | 07/12/2026 | Fase 3: torneo de modelos | Secciones 3.1 a 3.9 | Test usado una sola vez |
+| 6 | 07/12/2026 | Fase 4 y conclusiones | Secciones 4.0 a 4.6 y 5 + entrada 4 | Refutaciones en verde |
+| 7 | pendiente | Web app y defensa | App con 3 módulos, slides | — |
+
+**Retrospectiva general:** lo que mejor funcionó fue ir **paso por paso** y verificar cada número contra la salida del notebook antes
+de escribir conclusiones. Lo que cambiaríamos: definir el formato corto (teoría breve + anexo) desde el principio, en vez de recortar
+después de la Fase 2.
