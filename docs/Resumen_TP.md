@@ -806,6 +806,37 @@ pero en la práctica no le cambia nada a nadie.
 **Conclusión para la ronda A:** esas variables **influyen muy poco** en quién es activo (no "nada", pero casi).
 Por eso decimos que activos y sedentarios son **casi iguales**.
 
+### Entonces, ¿cuáles son confusoras? ¿Todas?
+
+**Ninguna es un confusor fuerte**, porque en la ronda A (vs `active`) todas las diferencias son mínimas.
+Variable por variable, con los resultados reales del notebook:
+
+| Variable | Ronda A: vs `active` | Ronda B: vs `cardio` | Decisión |
+|---|---|---|---|
+| **edad** | sí, mínima (d = −0,03) | **sí, fuerte** (d = 0,49) | **confusor** (seguro) |
+| **sexo** | no (p = 0,12) | no (p = 0,065, en el borde) | **confusor por teoría** (seguro) |
+| fuma | sí, mínima (V = 0,025) | sí, mínima (V = 0,016) y en dirección "rara" | candidato débil |
+| alcohol | sí, mínima (V = 0,024) | sí, mínima (V = 0,009) y en dirección "rara" | candidato débil |
+| peso / IMC | sí, mínima (d ≈ −0,04) | **sí, fuerte** (d ≈ 0,37 a 0,39) | **dudoso**: ¿confusor o mediador? |
+| colesterol | sí, mínima (V = 0,013) | **sí, fuerte** (V = 0,22) | **dudoso**: ¿confusor o mediador? |
+| glucosa | sí, mínima (V = 0,012) | sí, chica (V = 0,09) | **dudoso**: ¿confusor o mediador? |
+| altura | sí, mínima (d = −0,02) | sí, mínima (d = −0,02) | irrelevante |
+
+**¿Por qué edad y sexo son "seguros"?** Porque **el ejercicio no los puede cambiar**: nadie se vuelve más joven
+ni cambia de sexo por hacer ejercicio. Entonces solo pueden estar **antes** del ejercicio → son confusores.
+Al sexo lo incluimos aunque no dio significativo porque **por medicina** se sabe que influye en el riesgo cardíaco.
+
+**¿Por qué peso, colesterol y glucosa son "dudosos"?** Porque el ejercicio **sí** puede cambiarlos:
+ejercicio → baja el peso / el colesterol → baja el riesgo. En ese caso son **mediadores** (están en el camino),
+y si los controlamos **borramos parte del efecto** que queremos medir.
+
+**Los tests no pueden distinguir un confusor de un mediador** (los dos dan "asociado con T y con Y").
+Eso lo decide el **DAG** en la Fase 4, con conocimiento del tema.
+
+**Frase para el oral:** *"Ninguna variable es un confusor fuerte, porque activos y sedentarios son casi iguales.
+Los confusores seguros son edad y sexo, porque el ejercicio no los cambia. Peso, colesterol y glucosa pueden ser
+mediadores, y como los tests no distinguen eso, lo decido con el DAG."*
+
 ### ¿Activos y sedentarios son comparables? (filtro a)
 
 Casi todo da "significativo", pero los efectos son **minúsculos**: todos los **d de Cohen < 0,05** y
@@ -908,11 +939,12 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 26. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
 27. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
 28. **¿Contra qué variable testeaste los posibles confusores?** Contra las dos: ronda A contra `active` (los grupos son casi iguales) y ronda B contra `cardio` (edad, peso/IMC y colesterol pesan fuerte). Un confusor tiene que pasar las dos.
-29. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
-30. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
-31. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
-32. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
-33. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
+29. **¿Todas las variables son confusoras?** No: ninguna es fuerte porque los grupos son casi iguales. Seguros: edad y sexo. Candidatos débiles: fuma y alcohol. Dudosos (posibles mediadores): peso/IMC, colesterol, glucosa. Altura: irrelevante.
+30. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
+31. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
+32. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
+33. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
+34. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
 
 # 12. Lo que falta (se completa a medida que avanzamos)
 
