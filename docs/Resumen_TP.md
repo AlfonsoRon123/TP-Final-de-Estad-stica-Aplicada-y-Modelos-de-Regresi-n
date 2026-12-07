@@ -1,0 +1,622 @@
+---
+title: "Resumen de estudio del TP Integrador"
+subtitle: "Actividad física y enfermedad cardiovascular · Estadística Avanzada y Modelos de Regresión 2026"
+author: "Alfonso Ron"
+toc-title: "Índice"
+lang: es
+---
+
+> **Cómo usar este resumen.** Está armado con las preguntas que fui haciendo mientras hacíamos el TP,
+> en formato **pregunta → respuesta**, de lo más básico a lo más avanzado. Cada fórmula tiene
+> explicado qué es cada símbolo. Al final hay una sección de **preguntas para el oral** para practicar.
+> Se va actualizando a medida que avanza el TP.
+>
+> **Estado:** Fase 0 (datos) y Fase 1 (inferencia y ANOVA) terminadas. Fases 2 a 6 pendientes.
+
+# 1. La pregunta del TP
+
+### ¿Qué quiero averiguar?
+
+**¿Hacer actividad física reduce la probabilidad de tener enfermedad cardiovascular?**
+
+Usamos el *Cardiovascular Disease Dataset* de Kaggle: datos de unos 70.000 pacientes.
+
+### ¿Qué son T, Y y los confusores?
+
+| Rol | Variable | Qué es |
+|---|---|---|
+| **T** (tratamiento, la "causa" que estudio) | `active` | ¿hace actividad física? 0 = no, 1 = sí |
+| **Y** (resultado, el "efecto") | `cardio` | ¿tiene enfermedad cardiovascular? 0 = no, 1 = sí |
+| **Confusores** | edad, sexo, peso, altura, fuma, alcohol | cosas que pueden influir **a la vez** en hacer ejercicio y en enfermarse |
+| **Posibles mediadores** | presión, colesterol (y quizás glucosa, peso) | cosas que podrían estar **en el camino** entre el ejercicio y la enfermedad |
+
+Se le dice "tratamiento" aunque nadie lo haya "recetado": en estadística causal, T es simplemente
+la variable cuyo efecto queremos medir.
+
+### ¿Qué variables tiene el dataset?
+
+| Variable | Significado | Codificación | Tipo |
+|---|---|---|---|
+| `age` | edad | en **días** (la pasamos a años) | numérica continua |
+| `gender` | sexo | 1 = mujer, 2 = hombre | categórica (2 valores) |
+| `height` | altura | cm | numérica |
+| `weight` | peso | kg | numérica |
+| `ap_hi` | presión sistólica ("la alta") | mmHg | numérica |
+| `ap_lo` | presión diastólica ("la baja") | mmHg | numérica |
+| `cholesterol` | colesterol | 1 normal, 2 alto, 3 muy alto | categórica **ordinal** (con orden) |
+| `gluc` | glucosa | 1 normal, 2 alto, 3 muy alto | categórica ordinal |
+| `smoke` | fuma | 0 / 1 | binaria |
+| `alco` | toma alcohol | 0 / 1 | binaria |
+| `active` | hace actividad física | 0 / 1 | binaria (**T**) |
+| `cardio` | enfermedad cardiovascular | 0 / 1 | binaria (**Y**) |
+
+**Ojo:** que colesterol esté guardado como número (1, 2, 3) no lo convierte en cantidad.
+"Colesterol 2" no es "el doble" de "colesterol 1": son **categorías con orden**.
+
+Además creamos una variable nueva, el **IMC** (índice de masa corporal):
+$$\text{IMC} = \frac{\text{peso (kg)}}{\text{altura (m)}^2}$$
+porque 80 kg no significan lo mismo en alguien de 1,60 m que en alguien de 1,90 m.
+
+# 2. Confusores: por qué no alcanza con comparar dos variables
+
+### ¿Qué es un confusor?
+
+Un **confusor** es una variable que influye **al mismo tiempo** en la causa (T) y en el resultado (Y).
+Si no la tenemos en cuenta, nos hace ver una relación que en realidad es de otra cosa.
+
+**Ejemplo clásico:** los días que se venden más helados también hay más personas ahogadas.
+¿Los helados ahogan gente? No: el **calor** hace que se vendan más helados **y** que más gente vaya a nadar.
+El calor es el confusor.
+
+```
+        calor
+       /     \
+      v       v
+  helados   ahogados      (helados y ahogados se mueven juntos, pero uno no causa el otro)
+```
+
+**En nuestro TP:** la **edad** podría ser un confusor. Las personas mayores hacen menos ejercicio
+**y** se enferman más del corazón. Entonces, si los sedentarios fueran mucho más viejos que los activos,
+veríamos más enfermedad en los sedentarios aunque el ejercicio no hiciera nada.
+
+```
+          edad
+         /    \
+        v      v
+   active ---> cardio     (¿cuánto de la diferencia es del ejercicio y cuánto de la edad?)
+```
+
+### ¿Por qué comparar solo 2 variables (active vs cardio) no alcanza?
+
+Porque esa comparación mezcla dos cosas: el efecto real del ejercicio **más** el efecto de todo lo que
+viene "pegado" al ejercicio (edad, peso, hábitos...). Eso es **asociación**, no **causalidad**.
+"Asociación no es causalidad" es la frase que más se repite en la materia.
+
+### ¿Cómo se controla un confusor?
+
+1. **Estratificar:** comparar activos vs sedentarios **dentro** de cada grupo de edad
+   (por ejemplo, solo entre personas de 50 a 55 años). Así la edad no puede "meterse".
+   Problema: con muchos confusores a la vez, los grupos quedan con muy poca gente.
+2. **Regresión logística** (se ve en Fase 3 y 4): un modelo que estima el efecto de T **manteniendo fijos**
+   los confusores:
+   $$\log\left(\frac{p}{1-p}\right) = \beta_0 + \beta_1\,\text{active} + \beta_2\,\text{edad} + \beta_3\,\text{sexo} + \dots$$
+   - $p$ = probabilidad de estar enfermo.
+   - $\frac{p}{1-p}$ = los **odds** ("chances"): cuántas veces es más probable estar enfermo que sano.
+     Si $p = 0{,}5$, los odds son 1 (mitad y mitad).
+   - $\beta_0$ ("beta cero") = el punto de partida (intercepto).
+   - $\beta_1$ = cuánto cambia el log de los odds por ser activo, **con los demás confusores fijos**.
+   - $e^{\beta_1}$ = el **odds ratio (OR)**: cuántas veces se multiplican los odds de enfermarse por ser activo.
+     OR = 1 → no hay efecto; OR < 1 → el ejercicio "protege"; OR > 1 → aumenta el riesgo.
+     Ejemplo: OR = 0,85 → los activos tienen odds de enfermarse un 15% menores.
+3. **Propensity score / matching** (Fase 4): se calcula, para cada persona, la probabilidad de ser activa
+   según sus características (edad, sexo, peso...). Después se compara a cada activo con un sedentario
+   "gemelo" que tenía la misma probabilidad. Es como armar a mano un experimento donde los grupos son iguales
+   en todo salvo en el ejercicio.
+
+### ¿Qué diferencia hay entre un confusor y un mediador?
+
+- **Confusor:** está **antes** de T y causa tanto T como Y (edad → ejercicio, edad → enfermedad).
+  **Hay que ajustar por él.**
+- **Mediador:** está **en el medio** del camino: T → mediador → Y. Por ejemplo,
+  ejercicio → baja la presión → baja el riesgo cardíaco. Si ajustamos por la presión, le "sacamos"
+  al ejercicio justamente parte de su efecto. Para el **efecto total**, **no** se ajusta por mediadores.
+
+Las estadísticas **no pueden** distinguir uno de otro: eso se decide con conocimiento del tema y
+un dibujo llamado **DAG** (grafo de flechas causales), que hacemos en la Fase 4.
+La edad y el sexo son confusores "seguros" (el ejercicio no te cambia la edad ni el sexo).
+Colesterol, glucosa y peso son dudosos: podrían ser confusores o mediadores.
+
+# 3. Los datos: carga y limpieza (Fase 0)
+
+### ¿Qué encontramos al cargar los datos?
+
+- **70.000 filas** (pacientes) y **13 columnas** (variables). El archivo usa `;` como separador.
+- **No hay celdas vacías** (ningún NaN).
+- La edad venía en **días**: la dividimos por 365,25 para pasarla a años (el ,25 por los bisiestos).
+
+### ¿Qué limpiamos?
+
+1. **24 filas duplicadas** (todos los valores iguales): las sacamos para que ese paciente no "vote dos veces".
+2. **1.390 filas con valores imposibles** (2% del total). Reglas fijadas **antes** de mirar cuánto se perdía:
+
+| Variable | Rango aceptado |
+|---|---|
+| presión alta `ap_hi` | 70 a 250 mmHg |
+| presión baja `ap_lo` | 40 a 150 mmHg |
+| la baja tiene que ser menor que la alta | siempre |
+| altura | 120 a 220 cm |
+| peso | 30 a 200 kg |
+
+Había presiones negativas, de 16.020, personas de 55 cm... Son **errores de carga**, no outliers.
+No los corregimos a mano porque no podemos adivinar el valor real.
+
+**Quedan 68.586 pacientes** (98% del original).
+
+### ¿Qué diferencia hay entre un outlier y un valor imposible?
+
+- **Outlier legítimo:** raro pero posible (una presión de 200). Se queda.
+- **Valor imposible:** no puede existir (presión negativa). Se trata como dato faltante.
+
+### ¿Qué son MCAR, MAR y MNAR?
+
+Son las tres formas en que pueden faltar datos (o, en nuestro caso, estar mal). Importan porque deciden
+si borrar filas es inocente o si **sesga** (deforma) los resultados.
+
+| Tipo | Nombre | Qué significa | Ejemplo |
+|---|---|---|---|
+| **MCAR** | *Missing Completely At Random* | falta **totalmente al azar**, no depende de nada | se cayó café sobre algunas planillas al azar |
+| **MAR** | *Missing At Random* | depende de **otra variable que sí vemos** | a los pacientes cardíacos les toman más mediciones, y ahí se equivoca más el que carga |
+| **MNAR** | *Missing Not At Random* | depende **del propio valor que falta** | la gente con presión muy alta no quiere que se la anoten |
+
+Solo con **MCAR** borrar filas es totalmente inocente.
+
+### ¿Qué pasó en nuestro TP?
+
+Comparamos las filas descartadas contra las que quedaron:
+
+| | descartadas | se quedan |
+|---|---|---|
+| % enfermos (`cardio`) | **75%** | 50% |
+| % activos (`active`) | 82% | 80% |
+
+Los errores aparecen mucho más en enfermos → **no es MCAR**. Lo más probable es **MAR**
+(depende de algo observable: ser paciente cardíaco).
+
+**Decisión:** las borramos igual porque (a) son solo el 2%, (b) no hay forma de recuperar el valor real,
+y (c) `active` está casi igual repartida (82% vs 80%), así que no debería torcer mucho el efecto.
+Lo dejamos escrito como **limitación** en la bitácora.
+
+# 4. La variable `active`
+
+### ¿Cómo se midió la actividad física?
+
+Es **autodeclarada** (el paciente dice "sí" o "no") y es **binaria**: no sabemos cuánto ejercicio,
+de qué tipo ni desde cuándo. Alguien que camina 10 minutos y un maratonista cuentan igual.
+
+### ¿Está balanceada?
+
+Aproximadamente **80% activos y 20% sedentarios**. Está desbalanceada, pero con ~13.500 sedentarios
+hay casos de sobra en los dos grupos para comparar.
+
+### ¿Qué limitaciones tiene? (buena pregunta de oral)
+
+- La gente puede mentir o exagerar ("sí, hago ejercicio").
+- Es sí/no: pierde toda la información de intensidad y frecuencia.
+- Es una foto de un momento: quizás los enfermos **dejaron** de hacer ejercicio **porque** se enfermaron
+  (causalidad inversa).
+
+`cardio` en cambio está casi perfecto **50/50** (49,5% enfermos).
+
+# 5. Forma de las variables: asimetría y normalidad
+
+### ¿Qué es la asimetría (skewness)?
+
+Mide si la "campana" del histograma está **torcida**:
+
+- **0** = simétrica (como la campana normal).
+- **Positiva** = cola larga hacia la **derecha** (pocos valores muy altos; ej. gente con mucho sobrepeso).
+- **Negativa** = cola larga hacia la **izquierda**.
+
+**Regla de la cátedra:** si la asimetría está **entre −1 y 1**, la variable es "aceptablemente simétrica".
+
+### ¿Qué valores dieron?
+
+| Variable | Asimetría | ¿Entre −1 y 1? |
+|---|---|---|
+| altura | 0,02 | sí (casi perfecta) |
+| edad | −0,31 | sí |
+| presión baja | 0,32 | sí |
+| presión alta | 0,93 | sí, pero cerca del límite |
+| peso | 0,99 | justo en el límite |
+| IMC | 1,35 | **no**: cola a la derecha |
+
+Además, las presiones se ven "en escalones" (120, 130, 140...) porque los médicos **redondean** al anotar.
+
+### ¿Qué es la curtosis?
+
+Mide qué tan "pesadas" son las colas comparadas con la normal: 0 = como la normal;
+positiva = más valores extremos de lo esperado.
+
+### ¿Por qué no usamos el test de Shapiro-Wilk para ver si es normal?
+
+El test de Shapiro-Wilk tiene $H_0$: "los datos son normales". Con 68.000 datos, el test tiene tanta
+"lupa" que **rechaza la normalidad por diferencias minúsculas** que no importan en la práctica.
+Por eso la cátedra pide **triangular**: mirar la asimetría, la curtosis y el **gráfico Q-Q**
+(si los puntos siguen la recta, la variable se parece a una normal; mirar sobre todo las puntas).
+
+### ¿Qué es el Teorema Central del Límite (TCL) y por qué nos salva?
+
+Dice que, con muestras grandes, **la media** se comporta como una normal **aunque los datos no lo sean**.
+Como los tests t y ANOVA trabajan con medias, con grupos de miles de pacientes son robustos
+aunque la variable no sea perfectamente normal (mientras la asimetría no sea extrema).
+
+### Entonces, ¿qué test elijo según la asimetría?
+
+| Asimetría | Test para 2 grupos |
+|---|---|
+| entre −1 y 1 | **t de Welch** (paramétrico) |
+| cerca de 1 | hago **los dos** y comparo; si coinciden, la conclusión es robusta |
+| fuera de [−1, 1] | **Mann-Whitney** (no paramétrico) |
+
+# 6. Tests de hipótesis: las ideas básicas
+
+### ¿Para qué sirve un test de hipótesis?
+
+Tenemos una **muestra** (68.586 pacientes), pero queremos conclusiones sobre la **población**
+(todas las personas parecidas). Cualquier diferencia que vemos en la muestra podría ser **azar**.
+El test responde: **¿esta diferencia es demasiado grande para ser solo azar?**
+
+### ¿Qué son H₀ y H₁?
+
+Un test es como un juicio:
+
+- $H_0$, **hipótesis nula**: "no pasa nada" (no hay diferencia, no hay relación). Es el "acusado es inocente".
+- $H_1$, **hipótesis alternativa**: "sí pasa algo".
+
+Arrancamos suponiendo que $H_0$ es verdad y vemos si los datos son **demasiado raros** para creerla.
+
+### ¿Qué es el p-valor?
+
+Es la respuesta a: **"si no pasara nada ($H_0$ verdadera), ¿qué probabilidad habría de ver datos tan extremos
+como los míos, o más, solo por azar?"**
+
+- p **chico** (menor que α) → mis datos serían muy raros si no pasara nada → **rechazo $H_0$**.
+- p **grande** → mis datos son compatibles con "no pasa nada" → **no rechazo $H_0$**
+  (no prueba que $H_0$ sea verdad: solo que no tengo evidencia en contra).
+- **Error clásico:** el p-valor **NO** es "la probabilidad de que $H_0$ sea verdadera".
+
+### ¿Qué es α (alfa)?
+
+El **umbral** que fijo **antes** de mirar los datos. Uso α = 0,05: si p < 0,05, rechazo $H_0$.
+Significa aceptar equivocarme el 5% de las veces que rechazo una $H_0$ que era verdadera.
+
+### ¿Qué errores puedo cometer?
+
+| | $H_0$ es verdad | $H_0$ es falsa |
+|---|---|---|
+| Rechazo $H_0$ | **Error tipo I** (falso positivo), probabilidad α | acierto |
+| No rechazo $H_0$ | acierto | **Error tipo II** (falso negativo), probabilidad β |
+
+### ¿Qué es un intervalo de confianza (IC) del 95%?
+
+Un rango de valores plausibles para el valor real en la población. Si repitiera el estudio muchas veces,
+el 95% de los intervalos armados así contendrían el valor real.
+**Si el IC de una diferencia no incluye el 0, la diferencia es significativa.**
+
+### ¿Qué es el tamaño de efecto y por qué importa tanto en este TP?
+
+El p-valor dice **si** hay diferencia; el tamaño de efecto dice **cuán grande** es.
+Con muestras enormes como la nuestra, **casi todo da significativo** aunque la diferencia sea minúscula.
+Por eso **siempre** reporto los dos. **Significativo ≠ importante.**
+
+| Medida | Para qué | Chico | Mediano | Grande |
+|---|---|---|---|---|
+| d de Cohen | diferencia de 2 medias | 0,2 | 0,5 | 0,8 |
+| V de Cramér | relación entre categóricas | 0,1 | 0,3 | 0,5 |
+| η² (eta cuadrado) | ANOVA | 0,01 | 0,06 | 0,14 |
+
+### ¿Paramétrico o no paramétrico?
+
+- **Paramétricos** (t, ANOVA): comparan **medias**; suponen forma aproximadamente normal. Son más potentes si se cumple.
+- **No paramétricos** (Mann-Whitney, Kruskal-Wallis): **ordenan** los datos y comparan posiciones (rangos).
+  No suponen normalidad y no les afectan los outliers.
+
+# 7. ¿Qué test uso? Depende del tipo de variables
+
+### ¿Qué es un "grupo"?
+
+Un **grupo** sale de una columna **categórica**: cada valor distinto arma un grupo.
+- `active` arma 2 grupos: activos y sedentarios.
+- `cholesterol` arma 3 grupos: normal, alto, muy alto.
+
+Una columna **numérica** (edad, peso) **no** arma grupos: es lo que **medimos y comparamos** entre grupos.
+
+### Tabla para elegir el test
+
+| Qué quiero comparar | Ejemplo del TP | Test paramétrico | Test no paramétrico |
+|---|---|---|---|
+| una media contra un valor fijo | ¿la edad media es 50? | t de una muestra | Wilcoxon |
+| numérica entre **2 grupos** | edad de activos vs sedentarios | **t de Welch** | **Mann-Whitney** |
+| numérica entre **3 o más grupos** | edad según colesterol (1, 2, 3) | **ANOVA** (o ANOVA de Welch) | **Kruskal-Wallis** |
+| categórica vs categórica | `active` vs `cardio` | **chi-cuadrado** | (es el mismo) |
+| ¿varianzas iguales? | antes de ANOVA | **Levene** | |
+
+# 8. Los tests uno por uno
+
+### t de una muestra: ¿la media es igual a un valor?
+
+$$t = \frac{\bar{x} - \mu_0}{s / \sqrt{n}}$$
+
+- $\bar{x}$ ("x barra") = media de mi muestra.
+- $\mu_0$ ("mu cero") = el valor con el que comparo (ej. 50 años).
+- $s$ = desvío estándar de la muestra (cuánto se alejan en promedio los datos de su media).
+- $n$ = tamaño de la muestra.
+- $s/\sqrt{n}$ = **error estándar**: cuánto "baila" la media por azar.
+- $H_0$: $\mu = \mu_0$. $H_1$: $\mu \ne \mu_0$.
+
+**Idea:** $t$ cuenta **cuántos errores estándar** se aleja mi media del valor que pruebo.
+Si $|t|$ es más o menos mayor que 2, es poco probable que sea azar.
+
+### t de dos muestras (Welch): ¿dos grupos tienen la misma media?
+
+$$t = \frac{\bar{x}_1 - \bar{x}_2}{\sqrt{\dfrac{s_1^2}{n_1} + \dfrac{s_2^2}{n_2}}}$$
+
+- $\bar{x}_1, \bar{x}_2$ = medias de cada grupo.
+- $s_1^2, s_2^2$ = **varianzas** de cada grupo (el desvío al cuadrado).
+- $n_1, n_2$ = cantidad de pacientes en cada grupo.
+- **Arriba:** la diferencia que veo. **Abajo:** el ruido esperable de esa diferencia.
+- $H_0$: $\mu_1 = \mu_2$. $H_1$: $\mu_1 \ne \mu_2$.
+- Se llama **de Welch** porque **no supone que las varianzas sean iguales** (cada grupo usa su propia $s^2$).
+  El t de Student clásico sí lo supone. Usamos **siempre Welch**: funciona bien en los dos casos.
+
+**Ejemplo del TP: ¿activos y sedentarios tienen la misma edad?**
+
+```python
+from scipy import stats
+import seaborn as sns
+
+activos     = df_limpio[df_limpio["active"] == 1]["age_years"]
+sedentarios = df_limpio[df_limpio["active"] == 0]["age_years"]
+
+t, p = stats.ttest_ind(activos, sedentarios, equal_var=False)  # equal_var=False -> Welch
+print(t, p)
+
+# Gráfico: histograma de la edad en cada grupo
+sns.histplot(data=df_limpio, x="age_years", hue="active", stat="density", common_norm=False)
+```
+
+Resultado: 53,26 vs 53,43 años, p = 0,007 (significativo) pero **d = −0,026** (nada en la práctica).
+
+### d de Cohen: ¿cuán grande es la diferencia entre dos medias?
+
+$$d = \frac{\bar{x}_1 - \bar{x}_2}{s_p}, \qquad s_p = \sqrt{\frac{(n_1-1)s_1^2 + (n_2-1)s_2^2}{n_1+n_2-2}}$$
+
+- $s_p$ = desvío "combinado" (*pooled*) de los dos grupos.
+- $d$ dice **cuántos desvíos** separan a los grupos. Menos de 0,1 es prácticamente nada.
+
+### Mann-Whitney U: la versión con rangos
+
+- Junta a todos los pacientes, los **ordena** de menor a mayor y les da una posición (1, 2, 3...).
+- Mira si un grupo tiene sistemáticamente las posiciones más altas.
+- $H_0$: si tomo un activo y un sedentario al azar, es igual de probable que cualquiera tenga el valor más alto.
+
+$$U = R_1 - \frac{n_1(n_1+1)}{2}$$
+
+- $R_1$ = suma de las posiciones (rangos) del grupo 1; $n_1$ = tamaño del grupo 1.
+- Como usa posiciones y no valores, **un outlier gigante no lo afecta**. Lo usamos para el IMC (asimetría 1,35).
+
+### Chi-cuadrado (χ²): ¿dos variables categóricas están relacionadas?
+
+Se arma una **tabla cruzada** (tabla de contingencia): cuántos pacientes caen en cada combinación.
+Después se compara lo **observado** con lo que **esperaría** si no hubiera relación.
+
+$$\chi^2 = \sum_{\text{celdas}} \frac{(O - E)^2}{E}, \qquad E = \frac{\text{total de su fila} \times \text{total de su columna}}{N}$$
+
+- $\chi$ se lee "ji" (o "chi").
+- $O$ = conteo **observado** en cada celda.
+- $E$ = conteo **esperado** si no hubiera relación ($H_0$ cierta).
+- $N$ = total de pacientes. $\sum$ = "sumar en todas las celdas".
+- Cuanto más se alejan los observados de los esperados, más grande es $\chi^2$ y más chico el p-valor.
+- **Supuesto:** todos los esperados $E \ge 5$.
+- $H_0$: las variables son **independientes**. $H_1$: no lo son.
+- Tamaño de efecto: **V de Cramér** (0 = nada, 1 = relación perfecta).
+
+**Ejemplo del TP: `active` vs `cardio`**
+
+```python
+import pandas as pd
+from scipy import stats
+
+tabla = pd.crosstab(df_limpio["active"], df_limpio["cardio"])   # tabla cruzada (observados)
+chi2, p, gl, esperados = stats.chi2_contingency(tabla)
+print(tabla); print(esperados); print(chi2, p)
+```
+
+| | sano | enfermo |
+|---|---|---|
+| sedentario (observado) | 6.302 | 7.187 |
+| sedentario (esperado) | 6.815 | 6.674 |
+| activo (observado) | 28.350 | 26.747 |
+| activo (esperado) | 27.837 | 27.260 |
+
+Hay **más sedentarios enfermos** de lo esperado (7.187 vs 6.674) y **menos activos enfermos** (26.747 vs 27.260).
+χ² = 97, p ≈ 7·10⁻²³ → rechazo $H_0$.
+
+**Diferencia de proporciones con IC 95%:**
+$$(\hat p_1 - \hat p_0) \pm 1{,}96\sqrt{\frac{\hat p_1(1-\hat p_1)}{n_1} + \frac{\hat p_0(1-\hat p_0)}{n_0}}$$
+
+- $\hat p_1$ ("p sombrero uno") = % de enfermos entre activos; $\hat p_0$ = entre sedentarios.
+- $n_1, n_0$ = tamaño de cada grupo.
+- 1,96 = el valor de la normal que deja el 95% en el medio.
+
+### ¿Por qué no hago muchos t-tests en vez de un ANOVA? (inflación de alfa)
+
+Cada test tiene 5% de chance de falso positivo, y se van **acumulando**:
+
+$$P(\text{al menos un falso positivo}) = 1 - (1-\alpha)^c$$
+
+- $c$ = cantidad de comparaciones. Con 3 grupos hay 3 pares → $1 - 0{,}95^3 \approx 14\%$.
+- Con 20 tests sería ≈ 64%. Esto se llama **inflación de alfa**.
+- El ANOVA hace **un solo test global**. Si hago muchos tests igual, corrijo (por ejemplo **Bonferroni**: uso α / c).
+
+### ANOVA: ¿tres o más grupos tienen la misma media?
+
+$$F = \frac{MS_B}{MS_W} = \frac{SS_B / (k-1)}{SS_W / (N-k)}$$
+
+- $SS_B$ (*between*, "**entre** grupos") $= \sum_j n_j(\bar{x}_j - \bar{x})^2$: cuánto se alejan las medias de cada grupo de la media general.
+- $SS_W$ (*within*, "**dentro** de los grupos") $= \sum_j \sum_i (x_{ij} - \bar{x}_j)^2$: cuánto varía cada paciente respecto de la media de su propio grupo.
+- $x_{ij}$ = el paciente $i$ del grupo $j$; $\bar{x}_j$ = media del grupo $j$; $\bar{x}$ = media general.
+- $k$ = cantidad de grupos; $N$ = total de pacientes; $k-1$ y $N-k$ = **grados de libertad**.
+- $MS$ = "cuadrado medio" = suma de cuadrados dividida por sus grados de libertad.
+- **Idea:** si la diferencia **entre** grupos es mucho más grande que el ruido **dentro** de los grupos, $F$ es grande → p chico.
+- $H_0$: $\mu_1 = \mu_2 = \mu_3$. $H_1$: **al menos una** media es distinta (no dice cuál).
+
+**Tamaño de efecto:** $\eta^2 = SS_B / SS_T$ (qué fracción de la variabilidad total explica el grupo; $SS_T = SS_B + SS_W$).
+
+### Levene: ¿los grupos tienen la misma dispersión?
+
+- $H_0$: las varianzas son iguales. $H_1$: al menos una es distinta.
+- Si p < 0,05 → varianzas distintas → uso las versiones **de Welch**.
+
+### ANOVA de Welch
+
+Igual que el ANOVA, pero **no supone varianzas iguales**. Es lo que corresponde cuando Levene falla.
+
+### Kruskal-Wallis
+
+La versión **con rangos** del ANOVA (como Mann-Whitney, pero para 3 o más grupos). Se usa si los residuos no son normales.
+
+### Post-hoc: ¿cuáles grupos difieren?
+
+El ANOVA solo dice "al menos uno es distinto". El **post-hoc** compara todos los pares **corrigiendo la inflación de alfa**:
+
+| Post-hoc | Cuándo |
+|---|---|
+| **Tukey HSD** | varianzas iguales |
+| **Games-Howell** | varianzas distintas (va con ANOVA de Welch) |
+| **Bonferroni** | general: divide α por la cantidad de comparaciones; simple pero conservador |
+
+### Árbol de decisión de la cátedra para ANOVA
+
+1. ¿Los **residuos** son aproximadamente normales? (residuo = cada dato menos la media de su grupo: $x_{ij} - \bar{x}_j$)
+2. Si **sí** → test de Levene:
+   - varianzas iguales → **ANOVA clásico + Tukey**
+   - varianzas distintas → **ANOVA de Welch + Games-Howell**
+3. Si **no** → **Kruskal-Wallis**
+
+# 9. Resultados de la Fase 1
+
+### ¿Hay asociación entre actividad física y enfermedad?
+
+**Sí, pero débil.**
+
+- % de enfermos: **activos 48,5%** vs **sedentarios 53,3%**.
+- Diferencia: **−4,7 puntos**, IC 95% **[−5,7; −3,8]** (no incluye el 0 → significativa).
+- χ² = 97, p ≈ 7·10⁻²³.
+- **V de Cramér = 0,04**: asociación real pero **muy chica**.
+- Esto es **asociación**, todavía no causalidad (primer escalón de la escalera de Pearl).
+
+### ¿Activos y sedentarios son comparables? (filtro a)
+
+Casi todo da "significativo", pero los efectos son **minúsculos**: todos los **d de Cohen < 0,05** y
+todas las **V de Cramér < 0,03** (por ejemplo, 0,2 años de diferencia de edad). Es el efecto "N gigante".
+El **sexo** ni siquiera da significativo (p ≈ 0,12). **Conclusión: los grupos son casi iguales** → buena noticia para la parte causal.
+
+### ¿Qué variables se asocian con la enfermedad? (filtro b)
+
+| Variable | Efecto | Lectura |
+|---|---|---|
+| edad | **d = 0,49** (mediano) | los enfermos tienen ~3 años más |
+| peso / IMC | **d ≈ 0,37** | los enfermos pesan ~5 kg más |
+| colesterol | **V = 0,22** | el más fuerte de los categóricos |
+| glucosa | V = 0,09 | chico |
+| fumar, alcohol | casi nulo | y en la dirección "rara" (ver abajo) |
+| sexo | p ≈ 0,065 | no significativo |
+| altura | d ≈ −0,02 | nada |
+
+**La paradoja de fumar y el alcohol:** aparecen asociados a **menos** enfermedad. No es que protejan:
+son datos autodeclarados (los enfermos quizás ya dejaron) o hay un confusor (los fumadores son más hombres y jóvenes).
+Ejemplo perfecto de que asociación ≠ causalidad.
+
+### ¿Qué dio el ANOVA? (edad según colesterol)
+
+| Colesterol | Edad media |
+|---|---|
+| 1 normal | 52,8 años |
+| 2 alto | 53,7 años |
+| 3 muy alto | 56,2 años |
+
+- Residuos aproximadamente normales (asimetría −0,28) → paso a Levene.
+- **Levene p ≈ 10⁻¹⁰¹** → varianzas distintas → **ANOVA de Welch + Games-Howell**.
+- Welch, ANOVA clásico y Kruskal-Wallis **coinciden**: la edad difiere según el colesterol.
+- Games-Howell: **los 3 pares difieren**.
+- **η² = 0,026**: efecto **chico** (el colesterol explica ~2,6% de la variación de la edad).
+- Para la Fase 4: edad y colesterol están conectados (con los años sube el colesterol) → hay que ajustar por los dos juntos.
+
+### Entonces, ¿quiénes son los confusores?
+
+- **Seguros:** **edad** y **sexo** (el ejercicio no puede cambiarlos). El sexo no pasó los filtros, pero
+  **igual lo incluimos** porque por medicina se sabe que influye: **los confusores se eligen por teoría (DAG), no solo por p-valores.**
+- **Dudosos:** **colesterol, glucosa y peso/IMC**: podrían ser **mediadores** (ejercicio → baja el peso → baja el riesgo).
+  Se decide con el DAG en la Fase 4.
+- Como los grupos están muy balanceados, esperamos que **ajustar no cambie mucho** el efecto de −4,7 puntos.
+- **Comparaciones múltiples:** hicimos ~20 tests; con Bonferroni (α/20 = 0,0025) las conclusiones principales se mantienen.
+
+# 10. Glosario de símbolos
+
+| Símbolo | Se lee | Qué es |
+|---|---|---|
+| $\mu$ | mu | media de la **población** (desconocida) |
+| $\bar{x}$ | x barra | media de la **muestra** |
+| $\sigma$ | sigma | desvío estándar de la población |
+| $s$ | ese | desvío estándar de la muestra |
+| $s^2$ | ese cuadrado | varianza de la muestra |
+| $n$, $N$ | ene | tamaño de un grupo / total |
+| $p$, $\hat p$ | p, p sombrero | proporción (el sombrero indica "calculada en la muestra") |
+| $\alpha$ | alfa | nivel de significación (0,05) |
+| $\beta$ | beta | prob. de error tipo II; en regresión, un coeficiente |
+| $H_0$, $H_1$ | hache cero, hache uno | hipótesis nula y alternativa |
+| $\sum$ | sumatoria | "sumar todos" |
+| $\chi^2$ | ji cuadrado | estadístico del test de independencia |
+| $F$ | efe | estadístico del ANOVA |
+| $d$ | d de Cohen | tamaño de efecto para 2 medias |
+| $V$ | V de Cramér | tamaño de efecto para categóricas |
+| $\eta^2$ | eta cuadrado | tamaño de efecto del ANOVA |
+| $SS$, $MS$ | | suma de cuadrados, cuadrado medio |
+| $e^{\beta}$ | e a la beta | odds ratio en regresión logística |
+| IC | | intervalo de confianza |
+
+# 11. Preguntas para el oral
+
+Intentá contestarlas en voz alta antes de mirar la respuesta corta.
+
+1. **¿Cuál es la pregunta de tu TP?** ¿Hacer actividad física (T = `active`) reduce la enfermedad cardiovascular (Y = `cardio`), controlando por confusores?
+2. **¿Qué es un confusor? Dame un ejemplo de tu TP.** Una variable que causa T y Y a la vez. La edad: los mayores hacen menos ejercicio y se enferman más.
+3. **¿Por qué no alcanza con comparar % de enfermos entre activos y sedentarios?** Porque mide asociación; la diferencia puede venir de confusores.
+4. **¿Diferencia entre confusor y mediador?** El confusor está antes de T (se ajusta); el mediador está entre T e Y (no se ajusta si quiero el efecto total).
+5. **¿Cuántos datos tenías y qué limpiaste?** 70.000; saqué 24 duplicados y 1.390 imposibles; quedaron 68.586.
+6. **¿Los errores eran MCAR?** No: 75% de enfermos entre descartadas vs 50%. Probablemente MAR. Los borré igual (2%, `active` balanceada) y lo declaré como limitación.
+7. **¿Qué limitación tiene `active`?** Autodeclarada, binaria, sin intensidad; posible causalidad inversa.
+8. **¿Qué es el p-valor?** La probabilidad de ver datos así o más extremos si $H_0$ fuera cierta. No es la probabilidad de que $H_0$ sea cierta.
+9. **¿Por qué no usaste Shapiro-Wilk?** Con N enorme rechaza por diferencias insignificantes; triangulé con asimetría, curtosis y Q-Q, y me apoyé en el TCL.
+10. **¿Por qué Welch y no Student?** Welch no supone varianzas iguales y funciona bien en los dos casos.
+11. **¿Por qué Mann-Whitney para el IMC?** Asimetría 1,35, fuera de [−1, 1]; usa rangos y no le afectan los outliers.
+12. **¿Qué test usaste para `active` vs `cardio` y por qué?** Chi-cuadrado, porque las dos son categóricas.
+13. **¿Qué dio?** 48,5% vs 53,3%, −4,7 puntos, IC [−5,7; −3,8], p ≈ 10⁻²³, V = 0,04: asociación real pero débil.
+14. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
+15. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
+16. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
+17. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
+18. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
+19. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
+20. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
+21. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
+22. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
+23. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
+
+# 12. Lo que falta (se completa a medida que avanzamos)
+
+- **Fase 2:** regresión lineal (Gauss-Markov), diagnóstico de residuos, VIF, Ridge/Lasso, PCA.
+- **Fase 3:** torneo de modelos (logística, Naive Bayes, árbol, Random Forest), métricas, calibración.
+- **Fase 4:** DAG, DoWhy, refutaciones, E-value, Double ML.
+- **Fase 5 y 6:** bitácora, app y defensa.
