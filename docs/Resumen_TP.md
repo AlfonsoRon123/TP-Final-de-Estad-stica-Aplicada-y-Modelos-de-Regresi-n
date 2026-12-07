@@ -511,6 +511,57 @@ $$(\hat p_1 - \hat p_0) \pm 1{,}96\sqrt{\frac{\hat p_1(1-\hat p_1)}{n_1} + \frac
 - $n_1, n_0$ = tamaño de cada grupo.
 - 1,96 = el valor de la normal que deja el 95% en el medio.
 
+### ¿Cómo se lee la salida del chi-cuadrado, paso a paso?
+
+La salida del notebook (activo vs cardio) tiene varias partes. Vamos una por una.
+
+**Paso 1: la tabla observada (O).** Es simplemente **contar** cuántos pacientes hay en cada combinación:
+6.302 sedentarios sanos, 7.187 sedentarios enfermos, 28.350 activos sanos, 26.747 activos enfermos.
+
+**Paso 2: la tabla esperada (E).** Es lo que **esperaríamos ver si el ejercicio no tuviera nada que ver**
+con la enfermedad. En total hay 49,5% de enfermos (33.934 de 68.586). Si no hubiera relación, en **cada**
+grupo debería haber ese mismo 49,5%. Por ejemplo, de los 13.489 sedentarios esperaríamos
+13.489 × 0,495 ≈ **6.674 enfermos**. La fórmula general hace exactamente eso:
+$$E = \frac{\text{total de la fila} \times \text{total de la columna}}{\text{total general}} = \frac{13.489 \times 33.934}{68.586} \approx 6.674$$
+
+**Paso 3: el χ².** Mide cuánto se alejan los observados de los esperados, sumando las 4 celdas:
+$$\chi^2 = \sum \frac{(O - E)^2}{E}$$
+Ejemplo con la celda sedentarios enfermos: $\frac{(7.187 - 6.674)^2}{6.674} = \frac{513^2}{6.674} \approx 39{,}4$.
+Sumando las 4 celdas da **χ² ≈ 97**.
+
+- ¿Por qué **al cuadrado**? Para que las diferencias positivas y negativas no se cancelen (todas suman).
+- ¿Por qué **dividido por E**? Para que la diferencia sea **relativa**: 500 de más pesa mucho si esperaba 600,
+  y poco si esperaba 60.000.
+
+**Paso 4: los grados de libertad (gl).**
+$$gl = (\text{filas} - 1) \times (\text{columnas} - 1) = (2-1)(2-1) = 1$$
+Es cuántas celdas "libres" tiene la tabla: si conozco los totales y una celda, las otras 3 salen solas.
+Se necesita para saber contra qué distribución comparar el χ².
+
+**Paso 5: el p-valor = 6,91e-23.** La notación "e-23" significa "por 10 a la −23":
+$0{,}0000000000000000000000691$. Es **chiquísimo**: si el ejercicio no tuviera nada que ver,
+sería prácticamente imposible ver una diferencia así por azar → **rechazo $H_0$**.
+
+**Paso 6: la V de Cramér = 0,04.**
+$$V = \sqrt{\frac{\chi^2}{n \cdot (k-1)}} = \sqrt{\frac{97}{68.586 \times 1}} \approx 0{,}04$$
+($n$ = total de pacientes; $k$ = el menor entre filas y columnas, acá 2). El p-valor dice que la relación
+**existe**; la V dice **qué tan fuerte** es. 0,04 es **muy débil** (0,1 ya sería "chico").
+
+**Paso 7: la diferencia con IC 95%.** Activos 48,5% enfermos, sedentarios 53,3% → **−4,7 puntos**,
+IC 95% **[−5,7; −3,8]**. Como el intervalo **no incluye el 0**, la diferencia es real (no es azar).
+
+**Paso 8: ¿entonces el ejercicio protege?** Todavía no lo podemos decir. Esto está en el **primer escalón
+de la escalera de Pearl**:
+
+1. **Asociación** (ver): "los activos se enferman menos". ← estamos acá
+2. **Intervención** (hacer): "si **hago** que alguien sea activo, ¿se enferma menos?". ← Fase 4
+3. **Contrafactual** (imaginar): "¿este paciente se habría enfermado si hubiera hecho ejercicio?".
+
+**Frase para el oral:** *"Hice un chi-cuadrado porque active y cardio son categóricas. Rechacé la independencia
+(p ≈ 10⁻²³): los activos tienen 4,7 puntos menos de enfermedad, IC [−5,7; −3,8]. Pero la V de Cramér es 0,04,
+así que la asociación es real pero débil, y todavía es solo asociación: para hablar de causa tengo que
+controlar confusores en la Fase 4."*
+
 ### ¿Por qué no hago muchos t-tests en vez de un ANOVA? (inflación de alfa)
 
 Cada test tiene 5% de chance de falso positivo, y se van **acumulando**:
@@ -727,18 +778,19 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 14. **¿Cómo elegiste entre t de Welch y Mann-Whitney?** Por la asimetría: entre −1 y 1 Welch (edad, altura); fuera Mann-Whitney (IMC); en el límite los dos (peso), y como coincidieron la conclusión es robusta.
 15. **¿Qué test usaste para `active` vs `cardio` y por qué?** Chi-cuadrado, porque las dos son categóricas.
 16. **¿Qué dio?** 48,5% vs 53,3%, −4,7 puntos, IC [−5,7; −3,8], p ≈ 10⁻²³, V = 0,04: asociación real pero débil.
-17. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
-18. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
-19. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
-20. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
-21. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
-22. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
-23. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
-24. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
-25. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
-26. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
-27. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
-28. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
+17. **¿Cómo se calculan los esperados del chi² y qué son los gl?** E = total fila × total columna / total (lo que habría si no hubiera relación: 49,5% de enfermos en cada grupo); gl = (filas−1)(columnas−1) = 1.
+18. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
+19. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
+20. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
+21. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
+22. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
+23. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
+24. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
+25. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
+26. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
+27. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
+28. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
+29. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
 
 # 12. Lo que falta (se completa a medida que avanzamos)
 
