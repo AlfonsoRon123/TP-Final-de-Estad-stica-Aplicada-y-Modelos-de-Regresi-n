@@ -43,6 +43,9 @@ cardiovascular, una vez que tenemos en cuenta las demás características del pa
 - Fase 0: carga, diccionario de variables, limpieza de valores imposibles (se conservó el 98% de los datos) y EDA.
 - Fase 1: test de asociación T-Y, búsqueda de confusores y ANOVA.
 - Fase 2A (07/12/2026): regresión lineal de la presión sistólica (`ap_hi`) con diagnóstico de supuestos, outliers y regularización.
+- Revisión de la Fase 2A: el cuerpo del notebook se recortó a lo que responde la pregunta (fórmula, gráfico de coeficientes,
+  supuestos y conclusiones). Los chequeos de robustez (HC3 vs clásico, influyentes/Huber, Ridge/Lasso, nota de la glucosa)
+  pasaron al **Anexo A** al final del notebook, y la teoría larga quedó en `docs/Resumen_TP.md`.
 
 **Resultados clave hasta ahora:**
 - Activos: 48,5% de enfermos; sedentarios: 53,3%. Diferencia −4,7 puntos (IC 95%: −5,7 a −3,8), χ² p ≈ 7·10⁻²³,
