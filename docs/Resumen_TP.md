@@ -1191,6 +1191,39 @@ Va de 0 a 4; **2 = sin autocorrelación**; regla: entre 1,5 y 2,5 está bien. Di
 Chequeamos sacando los influyentes y con una **regresión robusta de Huber** (les da menos peso a los extremos):
 los coeficientes principales **cambian poco y no cambian de signo**; `active` sigue cerca de 0. **Conclusión robusta.**
 
+### ¿Qué es Ridge? (desde cero)
+
+**Ridge es una regresión lineal con una "multa" a los coeficientes (β) grandes.**
+
+**¿Qué problema resuelve?** Cuando dos variables cuentan casi lo mismo (como **peso e IMC**), MCO no sabe a cuál
+darle el crédito. Puede terminar con números locos, del tipo **peso +50 e IMC −48**, que se compensan entre sí.
+La predicción sale bien, pero los β son **inestables**: con otra muestra podrían dar +30 y −28. Así no se pueden interpretar.
+
+**La fórmula:**
+$$\min_{\beta}\; \underbrace{\sum_{i=1}^{n} e_i^2}_{\text{errores al cuadrado}} \;+\; \underbrace{\lambda \sum_{j=1}^{p} \beta_j^2}_{\text{multa}}$$
+
+- $\sum e_i^2$ = lo mismo que minimiza MCO: los errores al cuadrado.
+- $\beta_j^2$ = cada coeficiente al cuadrado (un β de 50 "cuesta" 2.500; uno de 1 cuesta 1).
+- $\sum_{j=1}^{p}$ = sumar sobre las $p$ variables (el intercepto no se multa).
+- $\lambda$ (lambda) = **qué tan fuerte es la multa**. Lo elige la validación cruzada.
+  - $\lambda = 0$ → no hay multa → es **MCO común**.
+  - $\lambda$ grande → los β se achican mucho.
+
+**Idea en criollo:** el modelo quiere errar poco, **pero** cada β grande le cuesta caro. Entonces, en vez de poner
++50 y −48, prefiere repartir algo como +2 y +1: casi el mismo error y mucho menos multa. Los β quedan **chicos y estables**.
+
+**Ridge vs Lasso:**
+- **Ridge** (multa con $\beta^2$) **achica** los β pero **nunca los hace 0**: todas las variables quedan.
+- **Lasso** (multa con $\lvert\beta\rvert$) puede llevar β **exactamente a 0**: **saca variables** del modelo.
+
+**En el TP no hizo falta:** el problema era peso/altura/IMC juntos, y lo resolvimos **quedándonos solo con el IMC**
+(VIF < 5). Igual lo probamos sobre el modelo con las tres y dio casi lo mismo que MCO, porque con 68.586 pacientes
+hay datos de sobra para estimar bien.
+
+**Frase para el oral:** *"Ridge es una regresión que multa los coeficientes grandes con lambda por la suma de los β al
+cuadrado; sirve cuando hay multicolinealidad para que los coeficientes no se disparen. Con lambda igual a cero es MCO.
+En mi TP no hizo falta porque saqué peso y altura y dejé solo el IMC."*
+
 ### Ridge y Lasso: ¿hacían falta?
 
 La **regularización** agrega una **"multa" por tener coeficientes grandes**, para estabilizarlos:
@@ -1295,7 +1328,8 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 45. **¿Qué encontraste con Breusch-Pagan y qué hiciste?** Heterocedasticidad (p ≈ 0); no sesga los betas pero sí los errores estándar; usé errores robustos HC3 y nada cambió.
 46. **¿Para qué sirve Durbin-Watson y cuánto dio?** Chequea independencia de los errores; 2,02 (entre 1,5 y 2,5) → OK.
 47. **Diferencia entre outlier, leverage e influyente.** Outlier: el modelo le erra mucho (Y); leverage: X raras; influyente (Cook): si lo saco cambian los coeficientes. Ninguno grave (Cook máx. 0,006).
-48. **¿Usaste Ridge o Lasso?** Los probé: dieron casi igual que MCO porque hay datos de sobra; me quedé con MCO con solo IMC y HC3.
+48. **¿Qué es Ridge?** Una regresión que suma una multa λ·Σβ² para que los coeficientes no se disparen con multicolinealidad; con λ = 0 es MCO; a diferencia de Lasso, nunca lleva un β a 0.
+49. **¿Usaste Ridge o Lasso?** Los probé: dieron casi igual que MCO porque hay datos de sobra; me quedé con MCO con solo IMC y HC3.
 
 # 13. Lo que falta (se completa a medida que avanzamos)
 
