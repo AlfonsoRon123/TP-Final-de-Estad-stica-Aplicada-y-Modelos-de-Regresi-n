@@ -378,6 +378,20 @@ El test elegido depende del **tipo** de cada una:
 **La excepción:** el **t de una muestra** usa **una sola variable** y la compara contra un número fijo
 que elijo yo ($\mu_0$). Ejemplo: "¿la edad media de los pacientes es 50 años?". En el TP no lo usamos.
 
+### ¿Y si una variable es simétrica y la otra asimétrica? ¿Qué test uso?
+
+Depende de qué tipo son las dos:
+
+- **Una categórica y una numérica** (el caso más común del TP): la asimetría **solo se mira en la numérica**,
+  porque la categórica no tiene "forma" (son grupos, no números). Se mira la numérica **dentro de cada grupo**:
+  si en un grupo es simétrica y en el otro está torcida, conviene ir por **Mann-Whitney** (o hacer los dos y comparar).
+- **Dos categóricas:** **chi-cuadrado siempre**. Acá la asimetría no existe, solo se cuentan casos.
+- **Dos numéricas** (ej. edad y presión): se usa una **correlación**.
+  - **Pearson**, si las dos son más o menos simétricas (mide relación en línea recta).
+  - **Spearman**, si **al menos una** está torcida. Es la versión con rangos (posiciones), igual que Mann-Whitney.
+
+**Regla general:** si **alguna** de las variables numéricas está torcida, usá la versión **no paramétrica** (con rangos).
+
 ### Tabla para elegir el test
 
 | Qué quiero comparar | Ejemplo del TP | Test paramétrico | Test no paramétrico |
@@ -386,6 +400,7 @@ que elijo yo ($\mu_0$). Ejemplo: "¿la edad media de los pacientes es 50 años?"
 | numérica entre **2 grupos** | edad de activos vs sedentarios | **t de Welch** | **Mann-Whitney** |
 | numérica entre **3 o más grupos** | edad según colesterol (1, 2, 3) | **ANOVA** (o ANOVA de Welch) | **Kruskal-Wallis** |
 | categórica vs categórica | `active` vs `cardio` | **chi-cuadrado** | (es el mismo) |
+| numérica vs numérica | edad vs presión | correlación de **Pearson** | correlación de **Spearman** |
 | ¿varianzas iguales? | antes de ANOVA | **Levene** | |
 
 # 8. Los tests uno por uno
@@ -704,25 +719,26 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 6. **¿Los errores eran MCAR?** No: 75% de enfermos entre descartadas vs 50%. Probablemente MAR. Los borré igual (2%, `active` balanceada) y lo declaré como limitación.
 7. **¿Qué limitación tiene `active`?** Autodeclarada, binaria, sin intensidad; posible causalidad inversa.
 8. **¿Un test necesita dos variables?** Casi siempre: una categórica que arma los grupos y otra que se mide; el tipo de cada una decide el test. Excepción: t de una muestra (una variable contra un valor fijo).
-9. **¿Qué es el p-valor?** La probabilidad de ver datos así o más extremos si $H_0$ fuera cierta. No es la probabilidad de que $H_0$ sea cierta.
-10. **¿Por qué no usaste Shapiro-Wilk?** Con N enorme rechaza por diferencias insignificantes; triangulé con asimetría, curtosis y Q-Q, y me apoyé en el TCL.
-11. **¿Por qué Welch y no Student?** Welch no supone varianzas iguales y funciona bien en los dos casos.
-12. **¿Por qué Mann-Whitney para el IMC?** Asimetría 1,35, fuera de [−1, 1]; usa rangos y no le afectan los outliers.
-13. **¿Cómo elegiste entre t de Welch y Mann-Whitney?** Por la asimetría: entre −1 y 1 Welch (edad, altura); fuera Mann-Whitney (IMC); en el límite los dos (peso), y como coincidieron la conclusión es robusta.
-14. **¿Qué test usaste para `active` vs `cardio` y por qué?** Chi-cuadrado, porque las dos son categóricas.
-15. **¿Qué dio?** 48,5% vs 53,3%, −4,7 puntos, IC [−5,7; −3,8], p ≈ 10⁻²³, V = 0,04: asociación real pero débil.
-16. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
-17. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
-18. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
-19. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
-20. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
-21. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
-22. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
-23. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
-24. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
-25. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
-26. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
-27. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
+9. **¿Y si una variable es simétrica y la otra no?** La asimetría solo importa en las numéricas; si alguna numérica está torcida, uso la versión no paramétrica (Mann-Whitney, Kruskal-Wallis, Spearman). Dos categóricas: chi² siempre.
+10. **¿Qué es el p-valor?** La probabilidad de ver datos así o más extremos si $H_0$ fuera cierta. No es la probabilidad de que $H_0$ sea cierta.
+11. **¿Por qué no usaste Shapiro-Wilk?** Con N enorme rechaza por diferencias insignificantes; triangulé con asimetría, curtosis y Q-Q, y me apoyé en el TCL.
+12. **¿Por qué Welch y no Student?** Welch no supone varianzas iguales y funciona bien en los dos casos.
+13. **¿Por qué Mann-Whitney para el IMC?** Asimetría 1,35, fuera de [−1, 1]; usa rangos y no le afectan los outliers.
+14. **¿Cómo elegiste entre t de Welch y Mann-Whitney?** Por la asimetría: entre −1 y 1 Welch (edad, altura); fuera Mann-Whitney (IMC); en el límite los dos (peso), y como coincidieron la conclusión es robusta.
+15. **¿Qué test usaste para `active` vs `cardio` y por qué?** Chi-cuadrado, porque las dos son categóricas.
+16. **¿Qué dio?** 48,5% vs 53,3%, −4,7 puntos, IC [−5,7; −3,8], p ≈ 10⁻²³, V = 0,04: asociación real pero débil.
+17. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
+18. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
+19. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
+20. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
+21. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
+22. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
+23. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
+24. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
+25. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
+26. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
+27. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
+28. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
 
 # 12. Lo que falta (se completa a medida que avanzamos)
 
