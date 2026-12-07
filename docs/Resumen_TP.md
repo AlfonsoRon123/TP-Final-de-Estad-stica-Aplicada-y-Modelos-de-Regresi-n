@@ -459,7 +459,50 @@ $$P(\text{al menos un falso positivo}) = 1 - (1-\alpha)^c$$
 - Con 20 tests sería ≈ 64%. Esto se llama **inflación de alfa**.
 - El ANOVA hace **un solo test global**. Si hago muchos tests igual, corrijo (por ejemplo **Bonferroni**: uso α / c).
 
-### ANOVA: ¿tres o más grupos tienen la misma media?
+### ¿Qué es ANOVA? ¿Es un test?
+
+**Sí, es un test de hipótesis**, igual que el t. La diferencia es cuántos grupos compara:
+
+- el **t** compara la media de **2 grupos** (activos vs sedentarios);
+- el **ANOVA** compara la media de **3 o más grupos** a la vez.
+
+El nombre viene de *ANalysis Of VAriance* (análisis de la varianza), porque para comparar medias
+mira cómo se reparte la variación de los datos. Pero lo que testea son **medias**.
+
+**Ejemplo del TP:** ¿la edad promedio es igual en los 3 niveles de colesterol?
+
+| Colesterol | Edad media |
+|---|---|
+| 1 normal | 52,8 años |
+| 2 alto | 53,7 años |
+| 3 muy alto | 56,2 años |
+
+- $H_0$: $\mu_1 = \mu_2 = \mu_3$ (las tres edades medias son iguales en la población).
+- $H_1$: **al menos una** es distinta.
+
+**La idea en palabras:** el ANOVA compara dos tipos de variación.
+
+- **Variación entre grupos:** cuánto se separan las medias de los grupos entre sí (52,8 vs 53,7 vs 56,2).
+- **Variación dentro de los grupos:** cuánto varían las personas **dentro** de un mismo grupo
+  (en colesterol normal hay gente de 30 y de 64 años).
+
+$$F = \frac{\text{variación entre grupos}}{\text{variación dentro de los grupos}}$$
+
+Si las medias se separan **mucho más** de lo que varía la gente dentro de cada grupo, $F$ es grande,
+el p-valor es chico y rechazo $H_0$. Si $F$ es cerca de 1, las diferencias entre grupos son del mismo
+tamaño que el "ruido" normal y no rechazo.
+
+**¿Por qué no hago 3 t-tests (1 vs 2, 1 vs 3, 2 vs 3)?** Porque cada test tiene 5% de chance de
+falso positivo y se acumulan: con 3 tests, la chance de al menos un error sube a **~14%**.
+El ANOVA hace **un solo test** y mantiene el error en 5%.
+
+**¿Y después?** El ANOVA solo dice "hay alguna diferencia", no **cuál**. Para saber qué pares difieren
+se hace un **post-hoc** (en el TP, **Games-Howell**): dio que **los 3 pares** son distintos.
+
+**¿Es grande la diferencia?** El tamaño de efecto es $\eta^2 = 0{,}026$: el colesterol explica
+solo ~2,6% de la variación de la edad → efecto **chico** (aunque sea significativo).
+
+### ANOVA: la fórmula completa
 
 $$F = \frac{MS_B}{MS_W} = \frac{SS_B / (k-1)}{SS_W / (N-k)}$$
 
@@ -604,15 +647,16 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 12. **¿Qué test usaste para `active` vs `cardio` y por qué?** Chi-cuadrado, porque las dos son categóricas.
 13. **¿Qué dio?** 48,5% vs 53,3%, −4,7 puntos, IC [−5,7; −3,8], p ≈ 10⁻²³, V = 0,04: asociación real pero débil.
 14. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
-15. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
-16. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
-17. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
-18. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
-19. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
-20. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
-21. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
-22. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
-23. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
+15. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
+16. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
+17. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
+18. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
+19. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
+20. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
+21. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
+22. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
+23. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
+24. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
 
 # 12. Lo que falta (se completa a medida que avanzamos)
 
