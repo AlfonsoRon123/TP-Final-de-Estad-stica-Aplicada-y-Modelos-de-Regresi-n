@@ -389,6 +389,7 @@ Por eso **siempre** reporto los dos. **Significativo ≠ importante.**
 ### ¿Qué es un "grupo"?
 
 Un **grupo** sale de una columna **categórica**: cada valor distinto arma un grupo.
+
 - `active` arma 2 grupos: activos y sedentarios.
 - `cholesterol` arma 3 grupos: normal, alto, muy alto.
 
@@ -1184,6 +1185,7 @@ mediador del ejercicio). Es un **insumo clave para el DAG** de la Fase 4.
 
 El **teorema de Gauss-Markov** dice que, si se cumplen ciertos supuestos, MCO es **BLUE** (en castellano **MELI**):
 *el mejor estimador lineal insesgado*.
+
 - **Insesgado:** en promedio le pega al valor real (no se equivoca siempre para el mismo lado).
 - **El mejor:** de todos los lineales insesgados, es el **más preciso** (menor varianza).
 
@@ -1262,6 +1264,7 @@ $$\min_{\beta}\; \underbrace{\sum_{i=1}^{n} e_i^2}_{\text{errores al cuadrado}} 
 +50 y −48, prefiere repartir algo como +2 y +1: casi el mismo error y mucho menos multa. Los β quedan **chicos y estables**.
 
 **Ridge vs Lasso:**
+
 - **Ridge** (multa con $\beta^2$) **achica** los β pero **nunca los hace 0**: todas las variables quedan.
 - **Lasso** (multa con $\lvert\beta\rvert$) puede llevar β **exactamente a 0**: **saca variables** del modelo.
 
@@ -1276,6 +1279,7 @@ En mi TP no hizo falta porque saqué peso y altura y dejé solo el IMC."*
 ### Ridge y Lasso: ¿hacían falta?
 
 La **regularización** agrega una **"multa" por tener coeficientes grandes**, para estabilizarlos:
+
 - **Ridge (L2):** $\min \sum e_i^2 + \lambda \sum \beta_j^2$ → achica los coeficientes, **nunca los hace 0**. "Reparte" entre variables correlacionadas.
 - **Lasso (L1):** $\min \sum e_i^2 + \lambda \sum \lvert\beta_j\rvert$ → puede **anular** coeficientes (elige variables).
 - **ElasticNet:** mezcla de los dos.
