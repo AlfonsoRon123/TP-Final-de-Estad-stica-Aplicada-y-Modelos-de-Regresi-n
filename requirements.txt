@@ -13,6 +13,7 @@ scikit-learn
 # Gráficos
 matplotlib
 seaborn
+plotly
 
 # Causalidad
 dowhy
@@ -22,6 +23,7 @@ networkx
 # Notebook y app
 jupyter
 streamlit
+joblib
 
 # Tests
 pytest

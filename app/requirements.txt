@@ -1,0 +1,8 @@
+# Librerías mínimas para que la web app corra (Streamlit Community Cloud lee este archivo).
+# scikit-learn va fijo en la misma versión con la que se entrenaron los modelos de app/artefactos/.
+streamlit==1.68.0
+scikit-learn==1.9.1
+numpy==2.5.5
+pandas==2.3.3
+plotly==7.2.0
+joblib==1.6.0
