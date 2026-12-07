@@ -72,6 +72,22 @@ Además creamos una variable nueva, el **IMC** (índice de masa corporal):
 $$\text{IMC} = \frac{\text{peso (kg)}}{\text{altura (m)}^2}$$
 porque 80 kg no significan lo mismo en alguien de 1,60 m que en alguien de 1,90 m.
 
+### ¿Y si resulta que el ejercicio NO baja la enfermedad? ¿El TP pierde el objetivo?
+
+**No.** En el TP se evalúa **el método** (si hiciste bien el análisis), **no el resultado**. Un científico no elige
+la respuesta: la descubre. Hay tres escenarios posibles al final de la Fase 4, y **los tres sirven**:
+
+| Escenario | Qué pasaría | Cómo se cuenta en el oral |
+|---|---|---|
+| **1. El efecto se mantiene** | al controlar confusores sigue habiendo ~4-5 puntos menos de enfermedad en los activos | "la asociación resistió el control de confusores: hay evidencia de un efecto causal (débil)" |
+| **2. El efecto desaparece** | al controlar confusores la diferencia se va a 0 | "la diferencia cruda era **confusión**: venía de otras variables, no del ejercicio". Es un resultado **muy bueno** para el oral: muestra que entendiste por qué asociación ≠ causalidad |
+| **3. No hay efecto desde el principio** | no hubiera aparecido diferencia | se discute por qué: `active` es **sí/no autodeclarado**, no mide intensidad ni frecuencia, y eso puede esconder un efecto real |
+
+**"No encontré efecto" es una conclusión válida** si el análisis está bien hecho y se explican las limitaciones.
+
+**¿Qué es lo más probable en nuestro TP?** El **escenario 1**: como activos y sedentarios son casi iguales en todos
+los confusores observados, es esperable que el efecto cambie poco al ajustar.
+
 # 2. Confusores: por qué no alcanza con comparar dos variables
 
 ### ¿Qué es un confusor?
@@ -1041,39 +1057,40 @@ comparables, y falta la Fase 4 para saber si es causal."*
 Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 
 1. **¿Cuál es la pregunta de tu TP?** ¿Hacer actividad física (T = `active`) reduce la enfermedad cardiovascular (Y = `cardio`), controlando por confusores?
-2. **¿Qué es un confusor? Dame un ejemplo de tu TP.** Una variable que causa T y Y a la vez. La edad: los mayores hacen menos ejercicio y se enferman más.
-3. **¿Por qué no alcanza con comparar % de enfermos entre activos y sedentarios?** Porque mide asociación; la diferencia puede venir de confusores.
-4. **¿Diferencia entre confusor y mediador?** El confusor está antes de T (se ajusta); el mediador está entre T e Y (no se ajusta si quiero el efecto total).
-5. **¿Cuántos datos tenías y qué limpiaste?** 70.000; saqué 24 duplicados y 1.390 imposibles; quedaron 68.586.
-6. **¿Los errores eran MCAR?** No: 75% de enfermos entre descartadas vs 50%. Probablemente MAR. Los borré igual (2%, `active` balanceada) y lo declaré como limitación.
-7. **¿Qué limitación tiene `active`?** Autodeclarada, binaria, sin intensidad; posible causalidad inversa.
-8. **¿Un test necesita dos variables?** Casi siempre: una categórica que arma los grupos y otra que se mide; el tipo de cada una decide el test. Excepción: t de una muestra (una variable contra un valor fijo).
-9. **¿Y si una variable es simétrica y la otra no?** La asimetría solo importa en las numéricas; si alguna numérica está torcida, uso la versión no paramétrica (Mann-Whitney, Kruskal-Wallis, Spearman). Dos categóricas: chi² siempre.
-10. **¿Por qué chi² y no ANOVA para `active` vs colesterol, si tiene 3 clases?** Porque el test lo decide el tipo de variables: ANOVA necesita una numérica para promediar; acá las dos son categóricas, se cuentan en una tabla 2×3 → chi² con gl = 2.
-11. **¿Qué es el p-valor?** La probabilidad de ver datos así o más extremos si $H_0$ fuera cierta. No es la probabilidad de que $H_0$ sea cierta.
-12. **¿Por qué no usaste Shapiro-Wilk?** Con N enorme rechaza por diferencias insignificantes; triangulé con asimetría, curtosis y Q-Q, y me apoyé en el TCL.
-13. **¿Por qué Welch y no Student?** Welch no supone varianzas iguales y funciona bien en los dos casos.
-14. **¿Por qué Mann-Whitney para el IMC?** Asimetría 1,35, fuera de [−1, 1]; usa rangos y no le afectan los outliers.
-15. **¿Cómo elegiste entre t de Welch y Mann-Whitney?** Por la asimetría: entre −1 y 1 Welch (edad, altura); fuera Mann-Whitney (IMC); en el límite los dos (peso), y como coincidieron la conclusión es robusta.
-16. **¿Qué test usaste para `active` vs `cardio` y por qué?** Chi-cuadrado, porque las dos son categóricas.
-17. **¿Qué dio?** 48,5% vs 53,3%, −4,7 puntos, IC [−5,7; −3,8], p ≈ 10⁻²³, V = 0,04: asociación real pero débil.
-18. **¿Cómo se calculan los esperados del chi² y qué son los gl?** E = total fila × total columna / total (lo que habría si no hubiera relación: 49,5% de enfermos en cada grupo); gl = (filas−1)(columnas−1) = 1.
-19. **¿Cómo interpretás el IC 95% [−5,7; −3,8]?** Es el rango plausible de la diferencia verdadera en la población; si repitiera el estudio 100 veces, ~95 intervalos atraparían el valor real. Como no incluye el 0, los activos tienen al menos 3,8 puntos menos de enfermos. Equivale a p < 0,05, pero además da el tamaño.
-20. **Si casi todo dio significativo en la ronda A, ¿esas variables influyen o no?** Significativo = la diferencia existe, no que sea grande. Con N enorme se detecta todo (0,2 años de edad); los tamaños de efecto minúsculos dicen que influyen muy poco.
-21. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
-22. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
-23. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
-24. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
-25. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
-26. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
-27. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
-28. **¿Contra qué variable testeaste los posibles confusores?** Contra las dos: ronda A contra `active` (los grupos son casi iguales) y ronda B contra `cardio` (edad, peso/IMC y colesterol pesan fuerte). Un confusor tiene que pasar las dos.
-29. **¿Todas las variables son confusoras?** No: ninguna es fuerte porque los grupos son casi iguales. Seguros: edad y sexo. Candidatos débiles: fuma y alcohol. Dudosos (posibles mediadores): peso/IMC, colesterol, glucosa. Altura: irrelevante.
-30. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
-31. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
-32. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
-33. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
-34. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
+2. **¿Qué pasa si al final el ejercicio no tiene efecto?** El TP no pierde sentido: se evalúa el método. Si el efecto desaparece al controlar, la diferencia cruda era confusión (gran conclusión); si no hay efecto, se discute la limitación de `active` (sí/no autodeclarado).
+3. **¿Qué es un confusor? Dame un ejemplo de tu TP.** Una variable que causa T y Y a la vez. La edad: los mayores hacen menos ejercicio y se enferman más.
+4. **¿Por qué no alcanza con comparar % de enfermos entre activos y sedentarios?** Porque mide asociación; la diferencia puede venir de confusores.
+5. **¿Diferencia entre confusor y mediador?** El confusor está antes de T (se ajusta); el mediador está entre T e Y (no se ajusta si quiero el efecto total).
+6. **¿Cuántos datos tenías y qué limpiaste?** 70.000; saqué 24 duplicados y 1.390 imposibles; quedaron 68.586.
+7. **¿Los errores eran MCAR?** No: 75% de enfermos entre descartadas vs 50%. Probablemente MAR. Los borré igual (2%, `active` balanceada) y lo declaré como limitación.
+8. **¿Qué limitación tiene `active`?** Autodeclarada, binaria, sin intensidad; posible causalidad inversa.
+9. **¿Un test necesita dos variables?** Casi siempre: una categórica que arma los grupos y otra que se mide; el tipo de cada una decide el test. Excepción: t de una muestra (una variable contra un valor fijo).
+10. **¿Y si una variable es simétrica y la otra no?** La asimetría solo importa en las numéricas; si alguna numérica está torcida, uso la versión no paramétrica (Mann-Whitney, Kruskal-Wallis, Spearman). Dos categóricas: chi² siempre.
+11. **¿Por qué chi² y no ANOVA para `active` vs colesterol, si tiene 3 clases?** Porque el test lo decide el tipo de variables: ANOVA necesita una numérica para promediar; acá las dos son categóricas, se cuentan en una tabla 2×3 → chi² con gl = 2.
+12. **¿Qué es el p-valor?** La probabilidad de ver datos así o más extremos si $H_0$ fuera cierta. No es la probabilidad de que $H_0$ sea cierta.
+13. **¿Por qué no usaste Shapiro-Wilk?** Con N enorme rechaza por diferencias insignificantes; triangulé con asimetría, curtosis y Q-Q, y me apoyé en el TCL.
+14. **¿Por qué Welch y no Student?** Welch no supone varianzas iguales y funciona bien en los dos casos.
+15. **¿Por qué Mann-Whitney para el IMC?** Asimetría 1,35, fuera de [−1, 1]; usa rangos y no le afectan los outliers.
+16. **¿Cómo elegiste entre t de Welch y Mann-Whitney?** Por la asimetría: entre −1 y 1 Welch (edad, altura); fuera Mann-Whitney (IMC); en el límite los dos (peso), y como coincidieron la conclusión es robusta.
+17. **¿Qué test usaste para `active` vs `cardio` y por qué?** Chi-cuadrado, porque las dos son categóricas.
+18. **¿Qué dio?** 48,5% vs 53,3%, −4,7 puntos, IC [−5,7; −3,8], p ≈ 10⁻²³, V = 0,04: asociación real pero débil.
+19. **¿Cómo se calculan los esperados del chi² y qué son los gl?** E = total fila × total columna / total (lo que habría si no hubiera relación: 49,5% de enfermos en cada grupo); gl = (filas−1)(columnas−1) = 1.
+20. **¿Cómo interpretás el IC 95% [−5,7; −3,8]?** Es el rango plausible de la diferencia verdadera en la población; si repitiera el estudio 100 veces, ~95 intervalos atraparían el valor real. Como no incluye el 0, los activos tienen al menos 3,8 puntos menos de enfermos. Equivale a p < 0,05, pero además da el tamaño.
+21. **Si casi todo dio significativo en la ronda A, ¿esas variables influyen o no?** Significativo = la diferencia existe, no que sea grande. Con N enorme se detecta todo (0,2 años de edad); los tamaños de efecto minúsculos dicen que influyen muy poco.
+22. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
+23. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
+24. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
+25. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
+26. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
+27. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
+28. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
+29. **¿Contra qué variable testeaste los posibles confusores?** Contra las dos: ronda A contra `active` (los grupos son casi iguales) y ronda B contra `cardio` (edad, peso/IMC y colesterol pesan fuerte). Un confusor tiene que pasar las dos.
+30. **¿Todas las variables son confusoras?** No: ninguna es fuerte porque los grupos son casi iguales. Seguros: edad y sexo. Candidatos débiles: fuma y alcohol. Dudosos (posibles mediadores): peso/IMC, colesterol, glucosa. Altura: irrelevante.
+31. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
+32. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
+33. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
+34. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
+35. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
 
 # 12. Lo que falta (se completa a medida que avanzamos)
 
