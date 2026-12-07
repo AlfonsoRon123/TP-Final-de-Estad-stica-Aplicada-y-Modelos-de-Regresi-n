@@ -1,0 +1,27 @@
+# Datos y cálculo
+numpy
+pandas
+scipy
+
+# Estadística clásica (tests, OLS, diagnósticos)
+statsmodels
+pingouin
+
+# Machine learning
+scikit-learn
+
+# Gráficos
+matplotlib
+seaborn
+
+# Causalidad
+dowhy
+econml
+networkx
+
+# Notebook y app
+jupyter
+streamlit
+
+# Tests
+pytest
