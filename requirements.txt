@@ -1,29 +1,36 @@
+# Versiones fijadas: son las del .venv con el que se corrió el notebook completo (Restart & Run All).
+# Instalar con:  pip install -r requirements.txt
+# (La web app usa su propia lista mínima en app/requirements.txt, que es la que lee Streamlit Cloud.)
+
 # Datos y cálculo
-numpy
-pandas<3  # pandas 3.x lo bloquea Smart App Control de Windows
-scipy
+numpy==2.4.6
+pandas==2.3.3  # pandas 3.x lo bloquea Smart App Control de Windows
+scipy==1.15.3
 
 # Estadística clásica (tests, OLS, diagnósticos)
-statsmodels
-pingouin
+statsmodels==0.15.0
+pingouin==0.7.0
 
 # Machine learning
-scikit-learn
+scikit-learn==1.9.1
 
 # Gráficos
-matplotlib
-seaborn
-plotly
+matplotlib==3.11.2
+seaborn==0.13.2
+plotly==7.2.0
 
 # Causalidad
-dowhy
-econml
-networkx
+dowhy==0.14
+econml==0.17.1
+networkx==3.7
+graphviz==0.21
+pydot==4.0.1
 
 # Notebook y app
-jupyter
-streamlit
-joblib
+jupyter==1.1.1
+streamlit==1.68.0
+joblib==1.6.0
 
-# Tests
-pytest
+# Calidad (Quality Gate): tests y estilo PEP 8
+pytest==9.2.0
+ruff==0.16.9

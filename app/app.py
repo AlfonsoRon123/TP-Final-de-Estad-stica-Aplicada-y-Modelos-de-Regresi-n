@@ -18,6 +18,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 from src.causal import ARISTAS_DAG, cate_paciente, semaforo  # noqa: E402
 from src.datos import CONFUSORES, MEDIADORES, armar_X, paciente_a_df  # noqa: E402
+from src.explicar import explicar_paciente, proyectar_pca, rango_arboles  # noqa: E402
 
 ART = RAIZ / "app" / "artefactos"
 AZUL, ROJO, VERDE, NARANJA, GRIS = "#4C72B0", "#C44E52", "#55A868", "#DD8452", "#8C8C8C"
@@ -135,13 +136,18 @@ def pag_exploracion():
                    "Eso se analiza en la sección 3.")
 
     with t2:
-        c = EXP["corr"]
+        metodo = st.radio("Correlación", ["Spearman (por rangos)", "Pearson (lineal)"], horizontal=True,
+                          help="Spearman mide si dos variables suben juntas aunque no sea en línea recta y es robusta "
+                               "a valores extremos. Pearson solo mide relación lineal.")
+        c = EXP["corr"] if metodo.startswith("Spearman") else EXP["corr_pearson"]
         nombres = [NOMBRES[v] for v in c["vars"]]
         f = px.imshow(np.array(c["m"]), x=nombres, y=nombres, color_continuous_scale="RdBu_r", zmin=-1, zmax=1,
                       text_auto=".2f", aspect="auto")
         f.update_layout(height=560, margin=dict(t=20))
         st.plotly_chart(f, width="stretch")
-        st.caption("Correlación de Spearman (de −1 a 1). La fila **cardio** muestra que lo que más acompaña a la "
+        st.caption(f"Correlación de {metodo.split()[0]} (de −1 a 1). Las dos dan parecido; donde difieren hay "
+                   "relaciones no lineales o valores extremos (por ejemplo, la presión). "
+                   "La fila **cardio** muestra que lo que más acompaña a la "
                    "enfermedad es la presión, la edad y el colesterol.")
         st.subheader("¿Activos y sedentarios son comparables?")
         pa = pd.DataFrame(EXP["por_actividad"]).T.rename(index={"0": "sedentarios", "1": "activos"})
@@ -175,14 +181,42 @@ def pag_exploracion():
                    "**PC1 = tamaño corporal y presión** (todo positivo). "
                    "**PC2 = peso alto pero presión y edad bajas** (contraste).")
         s = PCA_R["scatter"]
-        dfs = pd.DataFrame({"PC1": s["pc1"], "PC2": s["pc2"],
+        dfs = pd.DataFrame({"PC1": s["pc1"], "PC2": s["pc2"], "edad": s["edad"],
+                            "sexo": np.where(np.array(s["male"]) == 1, "hombre", "mujer"),
+                            "actividad": np.where(np.array(s["active"]) == 1, "activo", "sedentario"),
                             "grupo": np.where(np.array(s["cardio"]) == 1, "con enfermedad", "sano")})
-        f = px.scatter(dfs, x="PC1", y="PC2", color="grupo", opacity=0.45,
-                       color_discrete_map={"sano": AZUL, "con enfermedad": ROJO},
-                       title="2.500 pacientes de Test en el plano PC1-PC2")
+        st.markdown("**Filtrá la muestra y ubicá un paciente en el plano**")
+        fc1, fc2, fc3 = st.columns(3)
+        e_min, e_max = int(dfs["edad"].min()), int(dfs["edad"].max())
+        r_edad = fc1.slider("Edad", e_min, e_max, (e_min, e_max), key="pca_edad")
+        sexos = fc2.multiselect("Sexo", ["mujer", "hombre"], ["mujer", "hombre"], key="pca_sexo")
+        acts = fc3.multiselect("Actividad", ["activo", "sedentario"], ["activo", "sedentario"], key="pca_act")
+        filtro = dfs["edad"].between(*r_edad) & dfs["sexo"].isin(sexos) & dfs["actividad"].isin(acts)
+        dff = dfs[filtro]
+        with st.expander("Proyectar un paciente nuevo en el plano PC1-PC2"):
+            e1, e2, e3, e4, e5 = st.columns(5)
+            pe = e1.number_input("Edad", 30, 70, 55, key="pca_pe")
+            pa_ = e2.number_input("Altura (cm)", 120, 220, 165, key="pca_pa")
+            pp = e3.number_input("Peso (kg)", 30, 200, 80, key="pca_pp")
+            ph = e4.number_input("Presión alta", 80, 220, 140, step=5, key="pca_ph")
+            pl = e5.number_input("Presión baja", 40, 140, 90, step=5, key="pca_pl")
+            ver_pac = st.toggle("Mostrar el paciente en el gráfico", value=True, key="pca_ver")
+        modelos = cargar_modelos()
+        pac_pca = paciente_a_df(pe, False, pa_, pp, ph, pl, 1, 1, False, False, False)
+        x_pac, y_pac = proyectar_pca(modelos["escalador_pca"], modelos["pca"], pac_pca)
+        f = px.scatter(dff, x="PC1", y="PC2", color="grupo", opacity=0.45,
+                       color_discrete_map={"sano": AZUL, "con enfermedad": ROJO}, hover_data=["edad", "sexo", "actividad"],
+                       title=f"{miles(len(dff))} pacientes de Test en el plano PC1-PC2 (muestra filtrada)")
         f.update_traces(marker_size=5)
+        if ver_pac:
+            f.add_scatter(x=[x_pac], y=[y_pac], mode="markers", name="paciente nuevo",
+                          marker=dict(symbol="star", size=20, color="black", line=dict(color="white", width=1)))
         f.update_layout(height=450, margin=dict(t=40))
         st.plotly_chart(f, width="stretch")
+        if len(dff):
+            st.caption(f"En la muestra filtrada: {dff['grupo'].eq('con enfermedad').mean():.0%} con enfermedad. "
+                       f"Paciente nuevo: PC1 = {x_pac:+.2f}, PC2 = {y_pac:+.2f} (se usó el escalador y el PCA "
+                       "ajustados con Train, solo `transform`).")
         m = PCA_R["medias_test"]
         st.caption(f"En promedio los enfermos están más a la derecha en PC1 ({m['1'][0]:+.2f} vs {m['0'][0]:+.2f}): "
                    "más tamaño corporal y presión, más riesgo. Pero las nubes se pisan mucho: el PCA resume, "
@@ -233,6 +267,8 @@ def pag_predictivo():
     modelo = modelos["rf" if nombre_modelo == "Random Forest" else "logistica"]
     p = float(modelo.predict_proba(armar_X(pac))[0, 1])
     imc = float(pac["bmi"].iloc[0])
+    calib = PRED["calibracion"][nombre_modelo]
+    k = int(np.argmin(np.abs(np.array(calib["pred"]) - p)))
 
     with der:
         st.plotly_chart(gauge(p, UMBRAL), width="stretch")
@@ -243,9 +279,33 @@ def pag_predictivo():
                        "conviene un control.")
         else:
             st.success(f"🟢 **Riesgo bajo ({p:.0%}).** Está debajo del umbral de alerta del {UMBRAL:.0%}.")
+        if nombre_modelo == "Random Forest":
+            lo_a, hi_a = rango_arboles(modelos["rf"], pac)
+            st.markdown(f"**Rango entre los árboles del bosque (percentiles 10 a 90): {lo_a:.0%} a {hi_a:.0%}.** "
+                        "Si es ancho, los árboles no se ponen de acuerdo y el caso es dudoso.")
+        st.markdown(f"**¿La probabilidad está calibrada?** Sí: en Test, a los pacientes a los que el modelo les dio "
+                    f"~{calib['pred'][k]:.0%}, la enfermedad la tenía el **{calib['real'][k]:.0%}** "
+                    f"(Brier = {PRED['metricas'][nombre_modelo]['Brier']:.3f}; ver curva de calibración abajo).")
         st.caption(f"IMC calculado: {imc:.1f}. ¿Por qué el umbral es {UMBRAL:.0%} y no 50%? Porque no detectar a un "
                    f"enfermo se consideró {PRED['costos']['FN']} veces peor que una falsa alarma. Con ese umbral el "
                    f"modelo detecta al {PRED['metricas'][nombre_modelo]['recall_umbral']:.0%} de los enfermos.")
+
+        # Explicación local: qué variables le suben o bajan el riesgo a ESTE paciente
+        st.subheader("¿Qué le sube o le baja el riesgo a esta persona?")
+        contrib = explicar_paciente(modelo, pac, PRED["referencia"]) * 100
+        contrib = contrib[contrib.abs() > 0.05].sort_values()
+        if len(contrib):
+            f = go.Figure(go.Bar(x=contrib.values, y=[NOMBRES[v] for v in contrib.index], orientation="h",
+                                 marker_color=[ROJO if x > 0 else VERDE for x in contrib.values],
+                                 text=[f"{x:+.1f}" for x in contrib.values], textposition="outside", cliponaxis=False))
+            f.update_layout(height=60 + 32 * len(contrib), xaxis_title="puntos de riesgo vs. un paciente típico",
+                            margin=dict(t=10, b=10, l=10, r=60))
+            st.plotly_chart(f, width="stretch")
+        else:
+            st.write("Esta persona tiene valores típicos en todo: ninguna variable mueve el riesgo.")
+        st.caption("Cada barra: cuánto cambiaría la predicción si **esa** variable tuviera el valor típico de Train "
+                   "(mujer, edad 54, IMC 26, presión 120/80, colesterol y glucosa normales, no fuma, no toma, activo/a) "
+                   "y el resto quedara igual. Rojo = le sube el riesgo. Explica al **modelo**, no es un efecto causal.")
 
         # Simulador combinado: el efecto causal para este perfil
         st.subheader("¿Y si cambiara su actividad física?")
@@ -279,12 +339,23 @@ def pag_predictivo():
         c1.caption("Métricas en Test (20% de los pacientes, que ningún modelo vio al entrenar). Brier: más bajo es mejor.")
         f = go.Figure()
         for n, colr in [("Random Forest", VERDE), ("Logística", AZUL)]:
-            f.add_scatter(x=PRED["roc"][n]["fpr"], y=PRED["roc"][n]["tpr"], name=f"{n} (AUC {PRED['metricas'][n]['ROC-AUC']:.3f})",
-                          line_color=colr)
+            f.add_scatter(x=PRED["roc"][n]["fpr"], y=PRED["roc"][n]["tpr"],
+                          name=f"{n} (AUC {PRED['metricas'][n]['ROC-AUC']:.3f})", line_color=colr)
         f.add_scatter(x=[0, 1], y=[0, 1], line=dict(dash="dash", color=GRIS), showlegend=False)
         f.update_layout(title="Curva ROC (Test)", xaxis_title="falsas alarmas", yaxis_title="enfermos detectados",
                         height=360, margin=dict(t=40), legend=dict(x=0.45, y=0.1))
         c2.plotly_chart(f, width="stretch")
+        f = go.Figure()
+        for n, colr in [("Random Forest", VERDE), ("Logística", AZUL)]:
+            cb = PRED["calibracion"][n]
+            f.add_scatter(x=cb["pred"], y=cb["real"], name=n, mode="lines+markers", line_color=colr)
+        f.add_scatter(x=[0, 1], y=[0, 1], line=dict(dash="dash", color=GRIS), name="calibración perfecta")
+        f.update_layout(title="Curva de calibración (reliability diagram, Test)", height=380, margin=dict(t=40),
+                        xaxis_title="probabilidad que dio el modelo", yaxis_title="proporción real con enfermedad")
+        st.plotly_chart(f, width="stretch")
+        st.caption("Cuanto más cerca de la diagonal, más se puede confiar en el porcentaje: si el modelo dice 30%, "
+                   "de cada 100 pacientes así, ~30 están enfermos. El Random Forest está muy bien calibrado (se aparta menos "
+                   "de 3 puntos de la diagonal); la logística se aparta hasta ~6 puntos en los extremos.")
     with t2:
         imp = pd.DataFrame(PRED["importancias"]).T.sort_values("perm")
         f = px.bar(imp, x="perm", y=[NOMBRES[v] for v in imp.index], orientation="h", color_discrete_sequence=[VERDE])
@@ -326,9 +397,9 @@ def pag_causal():
     with t1:
         c1, c2 = st.columns([2, 1])
         c1.graphviz_chart(dot_dag(), width="stretch")
-        c2.markdown(f"- 🟩 **Tratamiento:** activo\n- 🟥 **Resultado:** cardio\n"
-                    f"- 🟦 **Confusores** (se ajustan): edad, sexo, fuma, alcohol\n"
-                    f"- 🟧 **Mediadores** (no se ajustan): IMC, colesterol, glucosa, presión")
+        c2.markdown("- 🟩 **Tratamiento:** activo\n- 🟥 **Resultado:** cardio\n"
+                    "- 🟦 **Confusores** (se ajustan): edad, sexo, fuma, alcohol\n"
+                    "- 🟧 **Mediadores** (no se ajustan): IMC, colesterol, glucosa, presión")
         c2.info(f"DoWhy identificó por **backdoor** el conjunto de ajuste "
                 f"{{{', '.join(NOMBRES[v] for v in CAU['backdoor'])}}}: justo los confusores.")
         st.caption("Cada flecha significa «influye en». Si no ajustáramos por los confusores, compararíamos personas "
@@ -360,7 +431,8 @@ def pag_causal():
     with t3:
         g = pd.DataFrame(CAU["cate_grilla"])
         st.markdown("El efecto no es igual para todos. Con un **Causal Forest** (EconML) estimamos el efecto "
-                    "para cada perfil (**CATE**). Más negativo = el ejercicio ayuda más. Acá mostramos el promedio entre pacientes reales parecidos al perfil elegido.")
+                    "para cada perfil (**CATE**). Más negativo = el ejercicio ayuda más. "
+                    "Acá mostramos el promedio entre pacientes reales parecidos al perfil elegido.")
         c1, c2 = st.columns([1, 2])
         with c1:
             sexo = st.radio("Sexo", ["Mujer", "Hombre"], horizontal=True, key="c_sexo")
@@ -369,10 +441,12 @@ def pag_causal():
             edad = st.slider("Edad", 39, 65, 55, key="c_edad")
             cate, inf, sup, n_vec = cate_paciente(CAU["cate_grilla"], edad, sexo == "Hombre", fuma, alco)
             st.metric("Efecto del ejercicio para este perfil", f"{cate:+.1f} pts", help=f"IC 95%: {inf:+.1f} a {sup:+.1f}")
-            st.caption(f"IC 95% (conservador): {inf:+.1f} a {sup:+.1f} puntos. Promedio sobre {miles(n_vec)} pacientes reales de ese "
+            st.caption(f"IC 95% (conservador): {inf:+.1f} a {sup:+.1f} puntos. "
+                       f"Promedio sobre {miles(n_vec)} pacientes reales de ese "
                        "perfil (edad ±3 años). El intervalo es ancho: en un grupo chico hay mucha incertidumbre, "
                        "por eso la conclusión fuerte es el ATE.")
-        sub = g[(g["age_years"] >= 39) & (g["male"] == int(sexo == "Hombre")) & (g["smoke"] == int(fuma)) & (g["alco"] == int(alco))]
+        sub = g[(g["age_years"] >= 39) & (g["male"] == int(sexo == "Hombre")) & (g["smoke"] == int(fuma))
+                & (g["alco"] == int(alco))]
         f = go.Figure()
         f.add_scatter(x=np.r_[sub["age_years"], sub["age_years"][::-1]], y=np.r_[sub["sup"], sub["inf"][::-1]],
                       fill="toself", fillcolor="rgba(85,168,104,0.2)", line_width=0, name="IC 95% (conservador)")

@@ -1,0 +1,7 @@
+# Control de estilo (PEP 8) del Quality Gate. Se corre con:  ruff check src app tests
+line-length = 130
+target-version = "py311"
+
+[lint]
+# E/W = PEP 8, F = errores lógicos (imports o variables sin usar, nombres no definidos)
+select = ["E", "F", "W"]
