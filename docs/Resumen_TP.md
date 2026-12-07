@@ -11,7 +11,7 @@ lang: es
 > explicado qué es cada símbolo. Al final hay una sección de **preguntas para el oral** para practicar.
 > Se va actualizando a medida que avanza el TP.
 >
-> **Estado:** Fase 0 (datos), Fase 1 (inferencia y ANOVA) y Fase 2 parte A (regresión lineal) terminadas. Falta PCA y las Fases 3 a 6.
+> **Estado:** Fases 0 (datos), 1 (inferencia y ANOVA) y 2 (regresión lineal y PCA) terminadas. Faltan las Fases 3 a 6.
 
 # 0. Mapa del TP: qué se hace en cada fase
 
@@ -1175,6 +1175,27 @@ Si el paciente tiene colesterol normal, col₂ y col₃ valen 0 los dos.
 **Ojo:** es la presión **promedio** que el modelo espera para gente así. Una persona real puede estar bastante
 arriba o abajo (el modelo explica solo el 13%: el resto es el error $\varepsilon$).
 
+### ¿Cómo se lee el gráfico de coeficientes con IC 95%?
+
+En el notebook, debajo de la fórmula, hay un gráfico con **una fila por variable**:
+
+- El **punto** es el coeficiente (β): cuánto suma esa variable a la presión.
+- La **rayita** horizontal es su **IC 95%** (con errores robustos HC3): el rango plausible del β verdadero.
+- Hay una **línea vertical en el 0** ("no suma nada").
+
+**La regla:** si la rayita **cruza el 0**, el efecto de esa variable **no se distingue de cero** (no es significativa).
+Si queda **toda de un lado**, es significativa: a la derecha sube la presión, a la izquierda la baja.
+
+**Qué se ve en el TP:**
+
+- Colesterol, hombre, IMC y edad: rayitas bien a la derecha del 0 → **suben la presión**.
+- **Activo (en rojo): la rayita cruza el 0** → el ejercicio **no** se asocia con la presión (p = 0,50).
+- **Glucosa muy alta: queda a la izquierda** (negativa, −1,2). Es raro; lo más probable es que sea por **medicación**
+  (los diabéticos suelen estar tratados y controlados también de la presión), pero con estos datos no lo podemos confirmar.
+
+**Nota:** en el notebook la Fase 2A quedó más corta. Los chequeos de detalle (supuestos, outliers, Huber, Ridge/Lasso) se
+pasaron al **Anexo A**, al final del notebook. Las conclusiones no cambian.
+
 ### ¿Por qué es tan importante que `active` dé p = 0,50?
 
 Porque dice que, con edad, sexo, IMC, etc. fijos, **el ejercicio no se asocia con la presión**. Entonces, en estos datos,
@@ -1299,7 +1320,105 @@ sirve sobre todo con **pocas filas o muchas variables**. **Decisión:** MCO con 
 **En una frase:** *"La presión sube con colesterol, sexo masculino, IMC y edad; el ejercicio no la mueve una vez que controlo lo demás,
 así que en estos datos el efecto del ejercicio sobre la enfermedad no parece pasar por la presión."*
 
-# 11. Glosario de símbolos
+# 11. Fase 2 (Parte B): PCA
+
+### ¿Qué es el PCA?
+
+**PCA = Análisis de Componentes Principales.** Sirve para **resumir muchas variables que se pisan entre sí en pocas variables nuevas**.
+
+Tenemos 6 variables numéricas: edad, altura, peso, IMC, presión alta y presión baja. Varias cuentan casi lo mismo
+(peso con IMC, presión alta con baja). El PCA arma **variables nuevas**, los **componentes principales (PC)**, que
+**no se pisan entre sí** y guardan la mayor parte de la información.
+
+*Ejemplo cotidiano:* para describir a una persona podés decir altura, largo de piernas, largo de brazos, talle de zapatillas...
+pero casi todo eso se resume en **"qué tan grande es"**. Ese "qué tan grande es" sería un componente principal.
+
+**Cada PC es una mezcla de las variables originales:**
+$$PC_k = w_{1k}\,x_1 + w_{2k}\,x_2 + \dots + w_{6k}\,x_6$$
+
+- $x_1, \dots, x_6$ = las variables originales (estandarizadas).
+- $w$ = los **loadings** (pesos): cuánto aporta cada variable a ese componente. Si un loading es grande, esa variable
+  "manda" en el componente.
+- **PC1** es la dirección en la que los datos **varían más**; **PC2** la siguiente (sin pisarse con PC1); y así.
+- **Autovalor** $\lambda_k$ (lambda) = cuánta información (varianza) captura el componente $k$, medida en "variables":
+  $\lambda = 1$ equivale a una variable original. (Ojo: no es el mismo λ de Ridge.)
+
+### ¿Por qué hay que estandarizar antes?
+
+Estandarizar es **restar la media y dividir por el desvío** de cada variable, para que todas queden en la misma escala.
+Si no, la variable con números más grandes (la presión, en 120) "domina" sobre otra con números chicos (el IMC, en 27),
+solo por la unidad de medida y no por su importancia.
+
+### ¿Por qué se ajusta solo con Train?
+
+Partimos los datos en **Train (80%)** y **Test (20%)**. El escalado y el PCA se **aprenden solo con Train** y después se
+**aplican** a Test. Si usáramos Test para aprender, estaríamos **"espiando"** los datos de prueba (se llama *data leakage*,
+fuga de información) y los resultados quedarían inflados.
+
+### ¿Cuántos componentes me quedo?
+
+| PC | Autovalor λ | % de la información | % acumulado |
+|---|---|---|---|
+| PC1 | 2,37 | 39,5% | 39,5% |
+| PC2 | 1,33 | 22,1% | 61,6% |
+| PC3 | 1,16 | 19,3% | **80,9%** |
+| PC4 | 0,88 | 14,6% | 95,5% |
+| PC5 | 0,26 | 4,4% | 99,9% |
+| PC6 | 0,01 | 0,1% | 100% |
+
+Reglas de la cátedra:
+
+- **Kaiser:** quedarse con los que tienen **λ > 1** (aportan más que una variable original) → **3**.
+- **Varianza acumulada entre 70% y 90%** → con 3 llegamos a **81%**.
+- **Codo** del gráfico (*scree plot*): acá no es muy claro.
+
+**Decisión: 3 componentes** en lugar de 6 variables, guardando el 81% de la información.
+
+### ¿Qué significa cada componente?
+
+Se interpreta mirando los **loadings** (qué variables pesan más):
+
+| Variable | PC1 | PC2 |
+|---|---|---|
+| edad | 0,18 | −0,35 |
+| altura | 0,05 | 0,24 |
+| peso | **0,52** | **0,51** |
+| IMC | **0,51** | **0,40** |
+| presión alta | **0,48** | **−0,44** |
+| presión baja | **0,46** | **−0,44** |
+
+- **PC1 (~40%) = "carga cardiometabólica":** todos positivos, sobre todo peso, IMC y presiones. PC1 alto = persona
+  **más pesada y con presión más alta**.
+- **PC2 (~22%) = "cuerpo vs presión":** peso/IMC con signo **+**, presión y edad con signo **−**. Separa a los que son
+  grandes pero con presión normal de los que tienen presión alta sin tanto peso.
+- **PC3 (~19%) = casi solo la altura.**
+
+### ¿Los componentes separan a enfermos de sanos?
+
+En Test (datos que el PCA nunca vio):
+
+| | PC1 promedio | PC2 promedio |
+|---|---|---|
+| sanos | −0,57 | +0,24 |
+| enfermos | **+0,60** | −0,27 |
+
+- Los **enfermos tienen PC1 más alto**: más "carga cardiometabólica" → se asocia con la enfermedad.
+- Tienen PC2 más bajo: están más del lado de la **presión** que del peso.
+- **Pero en el gráfico las nubes de enfermos y sanos se superponen mucho:** estas 6 variables solas **no alcanzan para
+  separar** enfermos de sanos. Eso es trabajo de los modelos de la Fase 3.
+
+**Frase para el oral:** *"El PCA resumió 6 variables continuas en 3 componentes que explican el 81% de la varianza, por Kaiser
+y varianza acumulada. PC1 es una carga cardiometabólica, peso y presión, y es mayor en los enfermos. Estandarizamos y ajustamos
+solo en Train para no filtrar información de Test."*
+
+### Conclusión de toda la Fase 2
+
+1. **Regresión:** la presión sube con colesterol, sexo masculino, IMC y edad; **el ejercicio no se asocia con la presión**
+   (p ≈ 0,5), así que en el DAG la presión probablemente **no** sea un mediador del ejercicio.
+2. **PCA:** 6 variables se resumen en 3 componentes (81%). PC1 = carga cardiometabólica, más alta en enfermos.
+3. Para la Fase 3 ya quedó hecho el **split 80/20** (Train/Test), estratificado por `cardio` (misma proporción de enfermos en los dos).
+
+# 12. Glosario de símbolos
 
 | Símbolo | Se lee | Qué es |
 |---|---|---|
@@ -1329,8 +1448,10 @@ así que en estos datos el efecto del ejercicio sobre la enfermedad no parece pa
 | $\lambda$ | lambda | tamaño de la "multa" en Ridge/Lasso |
 | VIF | | factor de inflación de la varianza (multicolinealidad) |
 | $h_{ii}$ | | leverage (palanca) de un paciente |
+| PC | | componente principal (variable nueva del PCA) |
+| $w$ | | loading: peso de cada variable en un componente |
 
-# 12. Preguntas para el oral
+# 13. Preguntas para el oral
 
 Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 
@@ -1384,10 +1505,16 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 48. **Diferencia entre outlier, leverage e influyente.** Outlier: el modelo le erra mucho (Y); leverage: X raras; influyente (Cook): si lo saco cambian los coeficientes. Ninguno grave (Cook máx. 0,006).
 49. **¿Qué es Ridge?** Una regresión que suma una multa λ·Σβ² para que los coeficientes no se disparen con multicolinealidad; con λ = 0 es MCO; a diferencia de Lasso, nunca lleva un β a 0.
 50. **¿Usaste Ridge o Lasso?** Los probé: dieron casi igual que MCO porque hay datos de sobra; me quedé con MCO con solo IMC y HC3.
+51. **¿Cómo se lee el gráfico de coeficientes?** Punto = β, rayita = IC 95% (HC3); si cruza el 0 no es significativo. `active` (en rojo) cruza el 0.
+52. **¿Qué es el PCA?** Resume variables que se pisan en pocas variables nuevas (componentes) que no se pisan entre sí; cada una es una mezcla con pesos (loadings).
+53. **¿Por qué estandarizar antes del PCA?** Para que ninguna variable domine solo por su unidad (presión en 120 vs IMC en 27).
+54. **¿Por qué ajustar el PCA solo en Train?** Para no espiar los datos de Test (data leakage).
+55. **¿Cuántos componentes elegiste y por qué?** 3: tienen autovalor > 1 (Kaiser) y suman 81% de la varianza (entre 70 y 90%).
+56. **¿Qué es PC1?** Carga cardiometabólica (peso, IMC y presiones, 40%); es mayor en los enfermos (+0,6 vs −0,57).
+57. **¿El PCA separa enfermos de sanos?** Solo en parte: las nubes se superponen mucho; separar es trabajo de los modelos de la Fase 3.
 
-# 13. Lo que falta (se completa a medida que avanzamos)
+# 14. Lo que falta (se completa a medida que avanzamos)
 
-- **Fase 2, Parte B:** PCA (reducir variables).
 - **Fase 3:** torneo de modelos (logística, Naive Bayes, árbol, Random Forest), métricas, calibración.
 - **Fase 4:** DAG, DoWhy, refutaciones, E-value, Double ML.
 - **Fase 5 y 6:** bitácora, app y defensa.
