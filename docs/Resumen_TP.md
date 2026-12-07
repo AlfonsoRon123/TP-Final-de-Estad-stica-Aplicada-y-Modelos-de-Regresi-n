@@ -562,6 +562,50 @@ de la escalera de Pearl**:
 así que la asociación es real pero débil, y todavía es solo asociación: para hablar de causa tengo que
 controlar confusores en la Fase 4."*
 
+### ¿Qué significa "diferencia −4,7 puntos, IC 95% [−5,7; −3,8]"?
+
+**"Puntos" (puntos porcentuales):** es la resta directa de los dos porcentajes:
+48,5% (activos) − 53,3% (sedentarios) = **−4,7 puntos**. El **signo menos** dice que los activos tienen
+**menos** enfermos. (No es "4,7% menos": es una resta de porcentajes, por eso se dice "puntos".)
+
+**¿Por qué hace falta un intervalo?** Porque esos 68.586 pacientes son **una** muestra. Si tomáramos
+otra muestra de la misma población, por azar daría un poco distinto: −4,5, −5,0, −4,8... El −4,7 es
+nuestra **mejor estimación**, pero no sabemos el valor **verdadero** de la población exacto.
+
+**El IC 95% es el rango donde, razonablemente, está la diferencia verdadera:** entre **5,7 y 3,8 puntos menos**.
+
+**¿Qué significa el "95%"?** Si repitiéramos el estudio 100 veces (100 muestras distintas) y en cada una
+armáramos su intervalo, **unos 95 de esos 100 intervalos atraparían el valor verdadero**. Es la confianza
+en el **método**: 95% de las veces que lo uso, acierto.
+
+**¿Cómo se calcula?**
+$$\text{diferencia} \pm 1{,}96 \times EE \quad\Rightarrow\quad -4{,}7 \pm 1{,}96 \times 0{,}48 \approx -4{,}7 \pm 0{,}9$$
+
+- $EE$ = **error estándar**: cuánto "baila" la diferencia de una muestra a otra por azar (acá ≈ 0,48 puntos;
+  sale de la fórmula de la raíz de la sección del chi-cuadrado).
+- 1,96 = el número de la normal que deja el 95% en el medio.
+- Como tenemos muchísimos pacientes, el EE es chico y el intervalo es **angosto** (precisión alta).
+
+**¿Por qué importa que no incluya el 0?** Dibujalo en una recta:
+
+```
+   -6      -5      -4      -3      -2      -1       0      +1
+    |-------|-------|-------|-------|-------|-------|-------|
+      [=======*=======]                             ^
+    -5,7    -4,7    -3,8                     "no hay diferencia"
+```
+
+El 0 significa "activos y sedentarios se enferman igual". Todo el intervalo está **a la izquierda** del 0:
+aun en el peor caso, los activos tienen **al menos 3,8 puntos menos** de enfermos. Entonces "no hay diferencia"
+**no es un valor plausible** → la diferencia es real (no es azar).
+
+**Contraejemplo:** si el IC hubiera sido **[−2; +1]**, incluiría el 0 (y valores positivos): la diferencia verdadera
+podría ser 0, o incluso a favor de los sedentarios. No podríamos decir que hay diferencia.
+
+**IC y p-valor dicen lo mismo... y algo más:** "el IC 95% no incluye el 0" es equivalente a "p < 0,05".
+Pero el IC **además** te dice el **tamaño** de la diferencia (entre 3,8 y 5,7 puntos), y el p-valor no.
+Por eso conviene reportar siempre el IC.
+
 ### ¿Por qué no hago muchos t-tests en vez de un ANOVA? (inflación de alfa)
 
 Cada test tiene 5% de chance de falso positivo, y se van **acumulando**:
@@ -779,18 +823,19 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 15. **¿Qué test usaste para `active` vs `cardio` y por qué?** Chi-cuadrado, porque las dos son categóricas.
 16. **¿Qué dio?** 48,5% vs 53,3%, −4,7 puntos, IC [−5,7; −3,8], p ≈ 10⁻²³, V = 0,04: asociación real pero débil.
 17. **¿Cómo se calculan los esperados del chi² y qué son los gl?** E = total fila × total columna / total (lo que habría si no hubiera relación: 49,5% de enfermos en cada grupo); gl = (filas−1)(columnas−1) = 1.
-18. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
-19. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
-20. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
-21. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
-22. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
-23. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
-24. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
-25. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
-26. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
-27. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
-28. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
-29. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
+18. **¿Cómo interpretás el IC 95% [−5,7; −3,8]?** Es el rango plausible de la diferencia verdadera en la población; si repitiera el estudio 100 veces, ~95 intervalos atraparían el valor real. Como no incluye el 0, los activos tienen al menos 3,8 puntos menos de enfermos. Equivale a p < 0,05, pero además da el tamaño.
+19. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
+20. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
+21. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
+22. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
+23. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
+24. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
+25. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
+26. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
+27. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
+28. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
+29. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
+30. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
 
 # 12. Lo que falta (se completa a medida que avanzamos)
 
