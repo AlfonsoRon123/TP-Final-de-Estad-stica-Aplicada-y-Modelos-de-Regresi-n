@@ -193,12 +193,14 @@ _Qué prompts usé, en qué me ayudó la IA, qué alucinaciones o errores le det
 y cómo los verifiqué (tests, documentación, comparando resultados)._
 
 **Cómo usé la IA (Claude):**
-- Le pedí que leyera el sitio de la materia y el enunciado, y que armara un mapa de qué hay que hacer en cada fase.
+- El TP lo hicimos **en conjunto con la IA, punto por punto**: primero le pedí que leyera el sitio de la materia y el enunciado
+  y que armara un mapa de qué hay que hacer en cada fase.
 - Elegimos juntos el dataset entre varias opciones que cumplieran los requisitos.
-- Fuimos **paso por paso**: la IA escribía cada sección del notebook con su explicación teórica y yo la corría,
-  la leía y preguntaba lo que no entendía antes de pasar a la siguiente.
-- Ejemplos de prompts: "hagamos la carpeta y creá los archivos", "hagamos la fase 1 pero explicame todo, no des
-  por sentado que ya sé algo", "andá completando la bitácora a medida que avanzamos".
+- Avanzamos **sección por sección**: en cada paso definíamos qué hacer, la IA proponía el código y la explicación teórica,
+  yo corría el notebook, revisaba los resultados y decidíamos juntos antes de pasar al siguiente punto
+  (por ejemplo, recortar la Fase 2 y mandar lo secundario a un anexo).
+- Ejemplos de prompts: "hagamos la carpeta y creá los archivos", "hagamos la fase 1 explicando cada concepto con su fórmula",
+  "agregá un gráfico", "andá completando la bitácora a medida que avanzamos".
 
 **Errores de la IA detectados y cómo los verifiqué:**
 - **Afirmación sobre el sexo:** en un resumen se había dicho que todas las variables daban asociadas a `cardio`.
