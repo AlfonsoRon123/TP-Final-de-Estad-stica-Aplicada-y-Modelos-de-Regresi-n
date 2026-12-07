@@ -11,7 +11,7 @@ Plantilla de cada entrada:
 - **Decisiones y por qué:**
 - **Próximo paso:**
 
-**Estado:** Fases 0, 1 y 2 (regresión lineal y PCA) terminadas. Sigue la Fase 3 (torneo de modelos). Esta bitácora se actualiza al cerrar cada fase.
+**Estado:** Fases 0, 1, 2 y 3 (torneo de modelos) terminadas. Sigue la Fase 4 (causalidad). Esta bitácora se actualiza al cerrar cada fase.
 
 ---
 
@@ -47,6 +47,7 @@ cardiovascular, una vez que tenemos en cuenta las demás características del pa
   supuestos y conclusiones). Los chequeos de robustez (HC3 vs clásico, influyentes/Huber, Ridge/Lasso, nota de la glucosa)
   pasaron al **Anexo A** al final del notebook, y la teoría larga quedó en `docs/Resumen_TP.md`.
 - Fase 2B (07/12/2026): PCA de las 6 variables continuas, ajustado solo en Train (split 80/20 estratificado, reutilizable en la Fase 3).
+- Fase 3 (07/12/2026): torneo de 4 modelos (logística, Naive Bayes, árbol podado, Random Forest) con 5-fold CV estratificada en Train y evaluación final única en Test.
 
 **Resultados clave hasta ahora:**
 - Activos: 48,5% de enfermos; sedentarios: 53,3%. Diferencia −4,7 puntos (IC 95%: −5,7 a −3,8), χ² p ≈ 7·10⁻²³,
@@ -57,8 +58,11 @@ cardiovascular, una vez que tenemos en cuenta las demás características del pa
   el posible efecto del ejercicio sobre `cardio` no parecería pasar por la presión (insumo para el DAG).
 - PCA: 3 componentes (Kaiser λ > 1) explican el 81%. PC1 (40%) = carga cardiometabólica (peso, IMC y presiones), más alta
   en enfermos (+0,6 vs −0,6 en Test); PC2 (22%) = cuerpo vs presión; PC3 ≈ altura. Las nubes de enfermos y sanos se superponen.
+- Torneo (Test): Random Forest ROC-AUC 0,798 > logística 0,792 > árbol podado 0,775 > Naive Bayes 0,766. Logística: `active`
+  OR = 0,79 (IC 0,75 a 0,83), asociación ajustada. Umbral por costos (FN = 3 × FP): 0,26; recall sube de 0,69 a 0,91 y el costo
+  total baja de 7.933 a 6.017. Variable más importante (permutación): presión alta. `active` casi no ayuda a predecir.
 
-**Próximo paso:** Fase 3 (torneo de modelos de clasificación).
+**Próximo paso:** Fase 4 (DAG, DoWhy y EconML).
 
 ---
 
@@ -89,6 +93,12 @@ _Tabla con cada técnica, el supuesto que necesita, cómo lo verifiqué, si se c
 | PCA | Variables en la misma escala | StandardScaler antes del PCA | Sí | Sin estandarizar dominaría la variable con números más grandes (presión, peso). |
 | PCA | No filtrar información de Test (data leakage) | Escalador y PCA con `fit` solo en Train; Test solo `transform` | Sí | Split 80/20 estratificado por `cardio`, `random_state=42`; se reusa en la Fase 3. |
 | PCA | Elegir cuántos componentes | Codo, Kaiser (λ > 1), varianza acumulada 70-90% | Codo poco claro; Kaiser y acumulada coinciden | 3 componentes (81%). |
+| Torneo (Fase 3) | Test no se usa para ajustar nada | Hiperparámetros con CV en Train; umbral con predicciones OOB de Train | Sí | Test se usa una sola vez para la tabla final. |
+| Torneo | Clases balanceadas en cada pliegue | StratifiedKFold (5) | Sí (49,5% en Train y Test) | No hace falta `class_weight`. |
+| Naive Bayes | Independencia condicional de las variables | Presión alta y baja muy correlacionadas | **No** | Probabilidades sobreconfiadas (Brier 0,234): se calibra con isotónica (Brier 0,196). |
+| Árbol (CART) | No sobreajustar | Árbol sin límite: 15.263 hojas, acierto Train 1,00, AUC CV 0,64 | **No** | Poda por costo-complejidad con CV: 7 hojas, AUC CV 0,78. |
+| Umbral de decisión | Errores con el mismo costo (umbral 0,5) | En salud, un falso negativo es peor | **No** | Costo FN = 3 × FP → umbral 0,26 (teórico 0,25). |
+| Importancia de variables | MDI no sesgada | Comparación MDI (Train) vs permutación (Test) | **No**: `ap_lo` 0,16 por MDI y 0,004 por permutación | Se reporta permutación en Test como referencia. |
 | Selección de confusores | Que la estadística alcance para elegirlos | Dos filtros: asociado con T y con Y | No alcanza | Sexo entra por teoría aunque no pasó los filtros; colesterol, glucosa y peso/IMC pueden ser **mediadores**: se decide con el DAG en la Fase 4. |
 
 ---
@@ -121,6 +131,12 @@ _Qué probé que NO funcionó, por qué creo que falló y qué aprendí de eso._
   no puede separar el efecto de cada una (coeficientes inestables).
 - **Qué aprendí / qué cambié:** me quedé solo con el IMC. Probé también Ridge y Lasso como alternativa: con tantos datos
   casi no cambian nada, así que sacar las variables redundantes fue la solución más simple e interpretable.
+
+### Experimento fallido 4: árbol de decisión sin podar
+- **Qué probé:** un árbol de clasificación sin límite de profundidad.
+- **Qué pasó:** 15.263 hojas, acierto en Train de prácticamente 100%, pero ROC-AUC de 0,64 en validación cruzada (peor que todos los demás).
+- **Por qué falló:** memorizó Train (overfitting), cada hoja casi es un paciente.
+- **Qué cambié:** poda por costo-complejidad eligiendo α con 5-fold CV: 7 hojas y ROC-AUC 0,78.
 
 ### Problema técnico: pandas 3 bloqueado en Windows
 - **Qué pasó:** al instalar las librerías en el `.venv`, Smart App Control de Windows bloqueó pandas 3.x.
@@ -164,6 +180,9 @@ y cómo los verifiqué (tests, documentación, comparando resultados)._
 - **Textos exagerados:** la primera redacción de la Fase 2 decía que, sin los puntos influyentes, los coeficientes
   "casi no cambian", y que Ridge y Lasso daban coeficientes "casi idénticos". Al comparar con las tablas se ajustó: el
   coeficiente de sexo baja de 3,3 a 2,7 (cambia poco pero no "nada") y Ridge reparte algo del efecto entre peso, altura e IMC.
+- **Archivos que se "volvían atrás":** varias veces apareció en la carpeta una versión vieja del notebook. Primero la IA lo atribuyó
+  a Jupyter guardando encima, pero al comparar los archivos byte a byte se vio que era su propia herramienta de copia, que a veces
+  mandaba una copia vieja. Se corrigió (nombre de archivo nuevo en cada copia y verificación con md5 después de copiar).
 - **No asumir:** el dataset no dice qué código de `gender` es cada sexo. En vez de suponerlo, se verificó con los
   datos (el grupo 2 mide ~8,6 cm más → 2 = hombre).
 
