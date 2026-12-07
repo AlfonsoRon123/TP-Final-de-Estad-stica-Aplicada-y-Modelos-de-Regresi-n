@@ -11,7 +11,11 @@ Plantilla de cada entrada:
 - **Decisiones y por qué:**
 - **Próximo paso:**
 
-**Estado:** Fases 0 a 4 terminadas y conclusiones generales escritas (notebook completo). Falta la web app y las slides de la defensa. Esta bitácora se actualiza al cerrar cada fase.
+**Estado (07/12/2026):** notebook completo (Fases 0 a 4, ensayo crítico y conclusiones), web app publicada con los 3 módulos,
+tests y Quality Gate funcionando. Queda la defensa oral. Esta bitácora se actualiza al cerrar cada sprint.
+
+**Roles Scrum:** el TP es individual, así que Alfonso Ron cubre los cuatro roles (Project Lead & Scrum Master,
+Backend & ML/Causal Engineer, Frontend & UI/UX Engineer y QA & Validation Engineer). Cada entrada lleva la firma del rol responsable.
 
 ---
 
@@ -68,6 +72,8 @@ cardiovascular, una vez que tenemos en cuenta las demás características del pa
 
 **Próximo paso:** web app con los 3 módulos y slides de la defensa.
 
+**Firma:** Alfonso Ron, Project Lead & Scrum Master.
+
 ---
 
 ## Entrada 2: Matriz de supuestos y decisiones
@@ -110,6 +116,8 @@ _Tabla con cada técnica, el supuesto que necesita, cómo lo verifiqué, si se c
 | Causal: estabilidad | El efecto no depende de un artefacto | Refutaciones DoWhy (causa común aleatoria, placebo, subconjunto 80%) | Sí (p 0,41; 0,47; 0,40) | Semáforo verde en las tres. |
 | Selección de confusores | Que la estadística alcance para elegirlos | Dos filtros: asociado con T y con Y | No alcanza | Sexo entra por teoría aunque no pasó los filtros; colesterol, glucosa y peso/IMC pueden ser **mediadores**: se decide con el DAG en la Fase 4. |
 
+**Firma:** Alfonso Ron, Backend & ML Engineer (revisó: QA & Validation Engineer).
+
 ---
 
 ## Entrada 3: Autopsia de experimentos fallidos (mínimo 2)
@@ -151,6 +159,8 @@ _Qué probé que NO funcionó, por qué creo que falló y qué aprendí de eso._
 - **Qué pasó:** al instalar las librerías en el `.venv`, Smart App Control de Windows bloqueó pandas 3.x.
 - **Qué cambié:** fijé `pandas<3` en `requirements.txt`. El notebook corre completo con Python 3.12 y pandas 2.3.
 
+**Firma:** Alfonso Ron, Backend & ML Engineer.
+
 ---
 
 ## Entrada 4: Debate causal (DAG)
@@ -185,6 +195,8 @@ cuáles NO controlo (mediadores, colisionadores) y por qué._
 
 **Resultado:** ATE ≈ −4,4 puntos (de ~53% a ~49% de enfermedad), consistente en 5 métodos y en las 3 refutaciones.
 El CATE (CausalForestDML) sugiere más beneficio en hombres (−5,3) y fumadores (−6,3) y menos en menores de 45 (−2,9), con cautela.
+
+**Firma:** Alfonso Ron, Causal Engineer.
 
 ---
 
@@ -223,8 +235,19 @@ y cómo los verifiqué (tests, documentación, comparando resultados)._
 - **No asumir:** el dataset no dice qué código de `gender` es cada sexo. En vez de suponerlo, se verificó con los
   datos (el grupo 2 mide ~8,6 cm más → 2 = hombre).
 
+- **Calibración exagerada (detectada por un test):** al agregar la curva de calibración a la web, la IA escribió que "los dos
+  modelos están bien calibrados". El test nuevo `test_probabilidades_calibradas` (tolerancia de 5 puntos por tramo) falló
+  para la logística: se aparta hasta ~6 puntos en los extremos. Se corrigió el texto de la app y el test quedó con 5 puntos
+  para el Random Forest y 8 para la logística.
+- **Ejemplo de Simpson que no era:** para el ensayo crítico (4.7) la IA esperaba que el efecto "protector" de fumar se diera
+  vuelta al ajustar por sexo y edad. Al correrlo, el signo **no** cambia (−2,9 crudo, −1,8 ajustado). En vez de forzar el
+  ejemplo, se explicó como lo que probablemente es (causalidad inversa y dato autodeclarado) y la paradoja de Simpson se
+  mostró con una simulación donde la verdad es conocida.
+
 **Cómo verifico en general:** el notebook tiene que correr completo (*Restart & Run All*) en mi `.venv`;
 cada número que aparece en un texto o resumen lo comparo contra la salida de la celda correspondiente.
+
+**Firma:** Alfonso Ron, QA & Validation Engineer.
 
 ---
 
@@ -241,7 +264,20 @@ y retrospectiva (qué falló y qué cambiamos, registrado en las entradas 2, 3 y
 | 4 | 07/12/2026 | Fase 2: regresión y PCA | Secciones 2.0 a 2.8 + Anexo A | Recorte del cuerpo a pedido (lo secundario al anexo) |
 | 5 | 07/12/2026 | Fase 3: torneo de modelos | Secciones 3.1 a 3.9 | Test usado una sola vez |
 | 6 | 07/12/2026 | Fase 4 y conclusiones | Secciones 4.0 a 4.6 y 5 + entrada 4 | Refutaciones en verde |
-| 7 | pendiente | Web app y defensa | App con 3 módulos, slides | — |
+| 7 | 07/12/2026 | Web app y deploy | App con 3 módulos en Streamlit Cloud, `src/` modular, tests | 14 tests en verde, app pública |
+| 8 | 07/12/2026 | Auditoría contra el enunciado y Quality Gate | KDE y Pearson/Spearman, independencia en Naive Bayes, OOB vs CV con `max_features`, ensayo crítico (4.7), explicación por paciente y calibración en la app, README y requirements fijados, `ruff` + GitHub Actions | 20 tests en verde, `ruff` sin errores, notebook corre entero, PR con veredicto QA |
+
+### Quality Gate (puerta de calidad)
+Antes de integrar cualquier cambio a `main`, el rol de **QA & Validation** revisa:
+1. `ruff check src app tests` sin errores (estilo PEP 8, reglas en `ruff.toml`).
+2. `pytest -q` en verde: limpieza de datos, dimensiones de las matrices, **sin fuga de datos** (el escalador y el PCA
+   vieron solo los 54.868 pacientes de Train), funciones causales, calibración del modelo (< 5 puntos por tramo) y que
+   cada página de la app corra sin errores.
+3. El notebook corre de punta a punta (*Restart & Run All*).
+4. Los números de textos, bitácora y app coinciden con las salidas del notebook.
+
+Los puntos 1 y 2 corren solos en GitHub Actions (`.github/workflows/quality-gate.yml`) en cada push y en cada PR.
+El veredicto queda escrito en el Pull Request como `[APROBADO]` o `[BLOQUEADO]` (plantilla en `.github/pull_request_template.md`).
 
 **Retrospectiva general:** lo que mejor funcionó fue ir **paso por paso** y verificar cada número contra la salida del notebook antes
 de escribir conclusiones. Lo que cambiaríamos: definir el formato corto (teoría breve + anexo) desde el principio, en vez de recortar

@@ -1,0 +1,24 @@
+# Quality Gate: corre en cada push y en cada Pull Request.
+# Si el estilo (ruff) o algún test (pytest) falla, el PR queda [BLOQUEADO] y no se integra a main.
+name: Quality Gate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Instalar dependencias (las mismas del deploy + tests)
+        run: |
+          pip install -r app/requirements.txt
+          pip install networkx==3.7 pytest==9.2.0 ruff==0.16.9
+      - name: Estilo PEP 8 (ruff)
+        run: ruff check src app tests
+      - name: Tests (pytest)
+        run: pytest -q

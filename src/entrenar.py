@@ -6,10 +6,13 @@ Reproduce lo del notebook (Fases 2B, 3 y 4) y guarda en app/artefactos/:
 
 Se corre una sola vez, con el CSV de Kaggle en data/raw/:
     python -m src.entrenar
+Para actualizar solo exploración, PCA y calibración sin reentrenar (rápido):
+    python -m src.entrenar --parcial
 Tarda unos minutos (DoWhy y el Causal Forest son lo más lento).
 """
 import json
 import logging
+import sys
 import warnings
 
 import joblib
@@ -19,6 +22,7 @@ import statsmodels.api as sm
 import statsmodels.formula.api as smf
 from sklearn.decomposition import PCA
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.calibration import calibration_curve
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (accuracy_score, average_precision_score, brier_score_loss, confusion_matrix,
@@ -63,6 +67,7 @@ def exploracion(df):
     cols = ["age_years", "height", "weight", "bmi", "ap_hi", "ap_lo", "cholesterol", "gluc",
             "smoke", "alco", "active", "cardio"]
     res["corr"] = {"vars": cols, "m": df[cols].corr(method="spearman").round(3).values.tolist()}
+    res["corr_pearson"] = {"vars": cols, "m": df[cols].corr(method="pearson").round(3).values.tolist()}
     # Activos vs sedentarios (comparabilidad de grupos)
     res["por_actividad"] = {str(k): {c: r(v, 3) for c, v in row.items()}
                             for k, row in df.groupby("active")[["age_years", "bmi", "ap_hi", "smoke", "alco",
@@ -82,7 +87,11 @@ def pca_resultados(df_train, df_test):
         "loadings": np.round(pca.components_, 3).tolist(),
         # Solo coordenadas PC1/PC2 redondeadas de una muestra de Test (no son datos crudos)
         "scatter": {"pc1": np.round(Z[muestra, 0], 2).tolist(), "pc2": np.round(Z[muestra, 1], 2).tolist(),
-                    "cardio": df_test["cardio"].values[muestra].astype(int).tolist()},
+                    "cardio": df_test["cardio"].values[muestra].astype(int).tolist(),
+                    # Para los filtros de la app (edad redondeada, sexo y actividad)
+                    "edad": df_test["age_years"].values[muestra].round().astype(int).tolist(),
+                    "male": (df_test["gender"].values[muestra] == 2).astype(int).tolist(),
+                    "active": df_test["active"].values[muestra].astype(int).tolist()},
         "medias_test": {str(c): [r(Z[df_test["cardio"].values == c, k].mean(), 2) for k in [0, 1]] for c in [0, 1]},
     }
     return esc, pca, res
@@ -134,6 +143,20 @@ def predictivo(df_train, df_test):
     return rf, logi, res
 
 
+def extras_predictivo(rf, logi, df_train, df_test):
+    """Curva de calibración en Test y paciente de referencia (para explicar casos en la app)."""
+    X_te, y_te = armar_X(df_test), df_test["cardio"]
+    calib = {}
+    for nombre, m in {"Random Forest": rf, "Logística": logi}.items():
+        p = m.predict_proba(X_te)[:, 1]
+        real, pred = calibration_curve(y_te, p, n_bins=10, strategy="quantile")
+        calib[nombre] = {"pred": np.round(pred, 3).tolist(), "real": np.round(real, 3).tolist()}
+    referencia = {v: r(df_train[v].median(), 2) for v in ["age_years", "bmi", "ap_hi", "ap_lo"]}
+    referencia.update({v: int(df_train[v].mode()[0]) for v in ["gender", "cholesterol", "gluc", "smoke", "alco",
+                                                                "active"]})
+    return {"calibracion": calib, "referencia": referencia}
+
+
 def causal(df):
     from dowhy import CausalModel
     from econml.dml import CausalForestDML, LinearDML
@@ -168,7 +191,8 @@ def causal(df):
 
     estimaciones = [
         {"metodo": "Ingenua (cruda)", "ate": r(ingenuo * 100, 2), "inf": None, "sup": None},
-        {"metodo": "Regresión ajustada", "ate": r(reg.params["active"] * 100, 2), "inf": r(ic_reg[0] * 100, 2), "sup": r(ic_reg[1] * 100, 2)},
+        {"metodo": "Regresión ajustada", "ate": r(reg.params["active"] * 100, 2),
+         "inf": r(ic_reg[0] * 100, 2), "sup": r(ic_reg[1] * 100, 2)},
         {"metodo": "G-computation", "ate": r((p1 - p0) * 100, 2), "inf": r(ic_g[0] * 100, 2), "sup": r(ic_g[1] * 100, 2)},
         {"metodo": "IPW", "ate": r(ipw * 100, 2), "inf": None, "sup": None},
         {"metodo": "Double ML (LinearDML)", "ate": r(dml.ate() * 100, 2), "inf": r(lo * 100, 2), "sup": r(hi * 100, 2)},
@@ -209,7 +233,8 @@ def causal(df):
                     lo_g, hi_g = resumen.conf_int_mean()
                     filas.append({"age_years": a, "male": m, "smoke": s, "alco": al, "n": int(len(vec)),
                                   "cate": round(float(resumen.mean_point) * 100, 3),
-                                  "inf": round(float(np.ravel(lo_g)[0]) * 100, 3), "sup": round(float(np.ravel(hi_g)[0]) * 100, 3)})
+                                  "inf": round(float(np.ravel(lo_g)[0]) * 100, 3),
+                                  "sup": round(float(np.ravel(hi_g)[0]) * 100, 3)})
     grilla = pd.DataFrame(filas)
 
     cnt, bordes = np.histogram(d["cate"] * 100, bins=50)
@@ -238,10 +263,26 @@ def main():
     SALIDA.mkdir(parents=True, exist_ok=True)
     df = limpiar(cargar_raw())
     df_train, df_test = train_test_split(df, test_size=0.2, random_state=SEED, stratify=df["cardio"])
-    print("Exploración..."); res = {"exploracion": exploracion(df)}
-    print("PCA..."); esc, pca, res["pca"] = pca_resultados(df_train, df_test)
-    print("Modelos predictivos..."); rf, logi, res["predictivo"] = predictivo(df_train, df_test)
-    print("Causal (tarda)..."); res["causal"] = causal(df)
+    if "--parcial" in sys.argv:
+        # Actualiza solo exploración, PCA y extras predictivos usando los modelos ya entrenados
+        # (no reentrena el bosque ni rehace la parte causal, que es lo lento).
+        res = json.loads((SALIDA / "resultados.json").read_text(encoding="utf-8"))
+        modelos = joblib.load(SALIDA / "modelos.joblib")
+        res["exploracion"] = exploracion(df)
+        _, _, res["pca"] = pca_resultados(df_train, df_test)
+        res["predictivo"].update(extras_predictivo(modelos["rf"], modelos["logistica"], df_train, df_test))
+        (SALIDA / "resultados.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+        print("Listo (parcial):", SALIDA)
+        return
+    print("Exploración...")
+    res = {"exploracion": exploracion(df)}
+    print("PCA...")
+    esc, pca, res["pca"] = pca_resultados(df_train, df_test)
+    print("Modelos predictivos...")
+    rf, logi, res["predictivo"] = predictivo(df_train, df_test)
+    res["predictivo"].update(extras_predictivo(rf, logi, df_train, df_test))
+    print("Causal (tarda)...")
+    res["causal"] = causal(df)
     joblib.dump({"rf": rf, "logistica": logi, "escalador_pca": esc, "pca": pca}, SALIDA / "modelos.joblib", compress=3)
     (SALIDA / "resultados.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     print("Listo:", SALIDA)
