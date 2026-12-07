@@ -392,6 +392,37 @@ Depende de qué tipo son las dos:
 
 **Regla general:** si **alguna** de las variables numéricas está torcida, usá la versión **no paramétrica** (con rangos).
 
+### Colesterol tiene 3 clases: ¿no habría que usar ANOVA para `active` vs `cholesterol`?
+
+**No.** El test **no lo decide la cantidad de clases, lo decide el tipo de las variables.**
+
+- El **ANOVA** necesita una variable **numérica** para **promediar** en cada grupo. Ejemplo: **edad** según colesterol
+  (promedio de edad en el grupo 1, en el 2 y en el 3).
+- En `active` vs `cholesterol` las **dos son categóricas**: no hay nada para promediar. Lo que se hace es **contar**
+  cuántos pacientes hay en cada combinación, en una tabla de **2 × 3**:
+
+| | colesterol 1 | colesterol 2 | colesterol 3 |
+|---|---|---|---|
+| sedentario | conteo | conteo | conteo |
+| activo | conteo | conteo | conteo |
+
+Contar en una tabla cruzada → **chi-cuadrado**.
+
+**¿Dónde se notan las 3 clases?** En los **grados de libertad**: $gl = (2-1)(3-1) = 2$ (en la tabla de la salida
+del notebook, colesterol y glucosa tienen gl = 2; las binarias, gl = 1).
+
+**Resumen para no confundirse:**
+
+| Lo que mido | Grupos | Test |
+|---|---|---|
+| numérica | 2 grupos | t de Welch / Mann-Whitney |
+| numérica | 3 o más grupos | ANOVA / Kruskal-Wallis |
+| categórica (cuento) | cualquier cantidad de clases | chi-cuadrado |
+
+**Lectura de esa tabla del TP (filtro a):** smoke, alco, cholesterol y gluc dan **significativas**, pero la V de Cramér
+va de **0,006 a 0,025**: diferencias **mínimas**. Activos y sedentarios son casi iguales en esas variables
+(otra vez el efecto "N gigante").
+
 ### Tabla para elegir el test
 
 | Qué quiero comparar | Ejemplo del TP | Test paramétrico | Test no paramétrico |
@@ -815,27 +846,28 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 7. **¿Qué limitación tiene `active`?** Autodeclarada, binaria, sin intensidad; posible causalidad inversa.
 8. **¿Un test necesita dos variables?** Casi siempre: una categórica que arma los grupos y otra que se mide; el tipo de cada una decide el test. Excepción: t de una muestra (una variable contra un valor fijo).
 9. **¿Y si una variable es simétrica y la otra no?** La asimetría solo importa en las numéricas; si alguna numérica está torcida, uso la versión no paramétrica (Mann-Whitney, Kruskal-Wallis, Spearman). Dos categóricas: chi² siempre.
-10. **¿Qué es el p-valor?** La probabilidad de ver datos así o más extremos si $H_0$ fuera cierta. No es la probabilidad de que $H_0$ sea cierta.
-11. **¿Por qué no usaste Shapiro-Wilk?** Con N enorme rechaza por diferencias insignificantes; triangulé con asimetría, curtosis y Q-Q, y me apoyé en el TCL.
-12. **¿Por qué Welch y no Student?** Welch no supone varianzas iguales y funciona bien en los dos casos.
-13. **¿Por qué Mann-Whitney para el IMC?** Asimetría 1,35, fuera de [−1, 1]; usa rangos y no le afectan los outliers.
-14. **¿Cómo elegiste entre t de Welch y Mann-Whitney?** Por la asimetría: entre −1 y 1 Welch (edad, altura); fuera Mann-Whitney (IMC); en el límite los dos (peso), y como coincidieron la conclusión es robusta.
-15. **¿Qué test usaste para `active` vs `cardio` y por qué?** Chi-cuadrado, porque las dos son categóricas.
-16. **¿Qué dio?** 48,5% vs 53,3%, −4,7 puntos, IC [−5,7; −3,8], p ≈ 10⁻²³, V = 0,04: asociación real pero débil.
-17. **¿Cómo se calculan los esperados del chi² y qué son los gl?** E = total fila × total columna / total (lo que habría si no hubiera relación: 49,5% de enfermos en cada grupo); gl = (filas−1)(columnas−1) = 1.
-18. **¿Cómo interpretás el IC 95% [−5,7; −3,8]?** Es el rango plausible de la diferencia verdadera en la población; si repitiera el estudio 100 veces, ~95 intervalos atraparían el valor real. Como no incluye el 0, los activos tienen al menos 3,8 puntos menos de enfermos. Equivale a p < 0,05, pero además da el tamaño.
-19. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
-20. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
-21. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
-22. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
-23. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
-24. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
-25. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
-26. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
-27. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
-28. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
-29. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
-30. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
+10. **¿Por qué chi² y no ANOVA para `active` vs colesterol, si tiene 3 clases?** Porque el test lo decide el tipo de variables: ANOVA necesita una numérica para promediar; acá las dos son categóricas, se cuentan en una tabla 2×3 → chi² con gl = 2.
+11. **¿Qué es el p-valor?** La probabilidad de ver datos así o más extremos si $H_0$ fuera cierta. No es la probabilidad de que $H_0$ sea cierta.
+12. **¿Por qué no usaste Shapiro-Wilk?** Con N enorme rechaza por diferencias insignificantes; triangulé con asimetría, curtosis y Q-Q, y me apoyé en el TCL.
+13. **¿Por qué Welch y no Student?** Welch no supone varianzas iguales y funciona bien en los dos casos.
+14. **¿Por qué Mann-Whitney para el IMC?** Asimetría 1,35, fuera de [−1, 1]; usa rangos y no le afectan los outliers.
+15. **¿Cómo elegiste entre t de Welch y Mann-Whitney?** Por la asimetría: entre −1 y 1 Welch (edad, altura); fuera Mann-Whitney (IMC); en el límite los dos (peso), y como coincidieron la conclusión es robusta.
+16. **¿Qué test usaste para `active` vs `cardio` y por qué?** Chi-cuadrado, porque las dos son categóricas.
+17. **¿Qué dio?** 48,5% vs 53,3%, −4,7 puntos, IC [−5,7; −3,8], p ≈ 10⁻²³, V = 0,04: asociación real pero débil.
+18. **¿Cómo se calculan los esperados del chi² y qué son los gl?** E = total fila × total columna / total (lo que habría si no hubiera relación: 49,5% de enfermos en cada grupo); gl = (filas−1)(columnas−1) = 1.
+19. **¿Cómo interpretás el IC 95% [−5,7; −3,8]?** Es el rango plausible de la diferencia verdadera en la población; si repitiera el estudio 100 veces, ~95 intervalos atraparían el valor real. Como no incluye el 0, los activos tienen al menos 3,8 puntos menos de enfermos. Equivale a p < 0,05, pero además da el tamaño.
+20. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
+21. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
+22. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
+23. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
+24. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
+25. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
+26. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
+27. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
+28. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
+29. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
+30. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
+31. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
 
 # 12. Lo que falta (se completa a medida que avanzamos)
 
