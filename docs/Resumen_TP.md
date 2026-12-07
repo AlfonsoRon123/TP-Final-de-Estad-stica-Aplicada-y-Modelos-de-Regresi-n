@@ -11,7 +11,7 @@ lang: es
 > explicado qué es cada símbolo. Al final hay una sección de **preguntas para el oral** para practicar.
 > Se va actualizando a medida que avanza el TP.
 >
-> **Estado:** Fase 0 (datos) y Fase 1 (inferencia y ANOVA) terminadas. Fases 2 a 6 pendientes.
+> **Estado:** Fase 0 (datos), Fase 1 (inferencia y ANOVA) y Fase 2 parte A (regresión lineal) terminadas. Falta PCA y las Fases 3 a 6.
 
 # 0. Mapa del TP: qué se hace en cada fase
 
@@ -1028,7 +1028,192 @@ colesterol están conectados, así que los controlo juntos."*
 **En una frase:** *"Los activos se enferman 4,7 puntos menos; la asociación es real pero débil, los grupos son
 comparables, y falta la Fase 4 para saber si es causal."*
 
-# 10. Glosario de símbolos
+# 10. Fase 2 (Parte A): Regresión lineal
+
+### ¿Qué es una regresión lineal?
+
+Es una forma de **explicar un número a partir de otros números** con una "fórmula de recta".
+Ejemplo cotidiano: el precio de un departamento depende de los metros, el barrio, los ambientes...
+La regresión calcula **cuánto suma cada cosa** al precio.
+
+En el TP explicamos la **presión alta** (`ap_hi`) de cada paciente con su edad, sexo, IMC, colesterol, etc.:
+
+$$\text{presión}_i = \beta_0 + \beta_1\,\text{edad}_i + \beta_2\,\text{hombre}_i + \beta_3\,\text{IMC}_i + \dots + \varepsilon_i$$
+
+| Símbolo | Qué es, en criollo |
+|---|---|
+| $i$ | el paciente número $i$ |
+| $\beta_0$ (beta cero) | **intercepto**: el punto de partida (la presión si todas las variables valieran 0) |
+| $\beta_1, \beta_2, \dots$ | **coeficientes**: cuánto cambia la presión si esa variable sube 1 unidad |
+| $\varepsilon_i$ (épsilon) | **error**: todo lo que el modelo no explica (genética, estrés, sal...) |
+| $\hat y_i$ (y sombrero) | la presión que **predice** el modelo |
+| $e_i = y_i - \hat y_i$ | **residuo**: cuánto le erró el modelo a ese paciente (real menos predicho) |
+
+### ¿Por qué la presión y no `cardio`?
+
+La regresión lineal necesita una Y **numérica continua**. `cardio` es 0/1: para eso está la **logística** (Fase 3).
+Además la presión es lo que más se asocia con la enfermedad, y sirve para la Fase 4: si el ejercicio bajara la presión,
+la presión sería un **mediador**. Dejamos afuera `ap_lo` (sería explicar la presión con la presión) y `cardio`
+(es más bien consecuencia de la presión).
+
+### ¿Cómo elige los betas? (MCO / OLS)
+
+**Mínimos Cuadrados Ordinarios:** busca los betas que hacen **lo más chica posible la suma de los errores al cuadrado**:
+$$\min_{\beta} \sum_{i=1}^{n} (y_i - \hat y_i)^2 = \min_{\beta} \sum e_i^2$$
+Al cuadrado para que los errores para arriba y para abajo no se cancelen, y para castigar más los errores grandes.
+Es tirar una recta por la nube de puntos "lo más cerca posible de todos".
+
+### ¿Qué es "ceteris paribus"?
+
+Latín: "**lo demás constante**". Cada coeficiente se lee **manteniendo fijas las otras variables**.
+Si $\beta_{\text{edad}} = 0{,}42$: *"entre dos personas del mismo sexo, IMC, colesterol..., que solo difieren en 1 año
+de edad, la mayor tiene en promedio 0,42 mmHg más"*. Es la gran ventaja sobre comparar promedios sueltos.
+
+### ¿Qué son las variables "dummy"?
+
+El colesterol vale 1, 2 o 3 pero no es una cantidad. Entonces se parte en variables **0/1**: "¿colesterol alto?" y
+"¿colesterol muy alto?". El grupo que queda sin variable (colesterol normal) es la **categoría de referencia**:
+cada coeficiente dice cuánto más presión tiene ese grupo **comparado con el normal**. Igual con glucosa.
+Para el sexo, `male` = 1 hombre, 0 mujer. En el código se hace con `C(variable)`.
+
+### ¿Qué es la multicolinealidad y el VIF?
+
+**Multicolinealidad:** cuando dos o más variables **cuentan casi la misma historia**. El IMC se calcula con el peso y la
+altura: si metemos las tres, el modelo no puede separar cuánto es de cada una. *Si dos amigos siempre llegan juntos
+a la fiesta, no sabés cuál trajo la torta.* Las predicciones pueden andar, pero los **coeficientes se vuelven
+inestables** (y nosotros queremos interpretarlos).
+
+**VIF** (factor de inflación de la varianza):
+$$VIF_j = \frac{1}{1 - R^2_j}$$
+$R^2_j$ = cuánto se puede predecir la variable $j$ con **las demás X**. Si nada → VIF ≈ 1 (perfecto).
+Si casi todo → VIF enorme. **Regla: VIF > 5 alarma, > 10 inadmisible.**
+
+**En el TP:** el primer modelo dio **peso 83, IMC 78, altura 23** (todos por encima de 10); el resto ≈ 1.
+**Remedio:** nos quedamos **solo con el IMC** (ya combina peso y altura, con sentido médico). En el modelo final todos
+los VIF quedaron entre 1 y 1,4.
+
+### ¿Cómo sé si el modelo es bueno? R², R² ajustado, test F y test t
+
+- **R²:** qué porcentaje de la variación de la presión explica el modelo.
+  $$R^2 = 1 - \frac{SS_{res}}{SS_{tot}} = 1 - \frac{\sum (y_i - \hat y_i)^2}{\sum (y_i - \bar y)^2}$$
+  $SS_{res}$ = lo que **no** explica; $SS_{tot}$ = toda la variación alrededor de la media. 0 = nada, 1 = todo.
+- **R² ajustado:** el R² siempre sube al agregar variables, aunque sean basura. El ajustado **penaliza** cada variable extra:
+  $$R^2_{aj} = 1 - (1 - R^2)\frac{n-1}{n-p-1}$$
+  ($n$ = pacientes, $p$ = cantidad de variables).
+- **Test F global:** $H_0$: **todos** los betas son 0 (ninguna variable ayuda). Si p chico → el modelo sirve para algo.
+- **Test t de cada coeficiente:** $H_0$: $\beta_j = 0$ (esa variable no aporta, con las otras ya puestas).
+  $$t_j = \frac{\hat\beta_j}{SE(\hat\beta_j)}$$
+  $SE$ = error estándar: cuánto "bailaría" el coeficiente con otra muestra.
+
+**En el TP:** **R² = 0,133** (explica 13%), R² ajustado 0,132 (casi igual: no hay variables basura), **F ≈ 1.047, p ≈ 0**.
+
+### ¿13% no es muy poco?
+
+Es **normal en salud**: la presión depende de muchísimas cosas que no tenemos (genética, sal, estrés, medicación,
+el momento de la medición). Para **interpretar efectos** no hace falta un R² alto; para **predecir** a un paciente puntual sí.
+
+### ¿Qué sube la presión? (resultados)
+
+| Variable | Coeficiente | Qué significa (ceteris paribus) |
+|---|---|---|
+| edad | +0,42 | cada año suma ~0,4 mmHg (10 años → ~4 mmHg) |
+| hombre | +3,3 | los hombres tienen ~3 mmHg más que mujeres iguales en lo demás |
+| IMC | +0,75 | cada punto de IMC suma ~0,75 mmHg (de 25 a 30 → ~3,7 mmHg) |
+| colesterol alto / muy alto | +4,3 / +6,3 | comparado con colesterol normal |
+| glucosa alta / muy alta | +1,5 / −1,2 | vs normal (el negativo es raro: quizás los diabéticos tratados controlan más la presión; no se puede saber) |
+| alcohol | +0,9 | chico pero significativo (p ≈ 0,001) |
+| fuma | +0,3 | **no** significativo (p ≈ 0,16) |
+| **activo** | **+0,1** | **no** significativo (**p ≈ 0,50**, IC de −0,19 a +0,39) |
+
+### ¿Por qué es tan importante que `active` dé p = 0,50?
+
+Porque dice que, con edad, sexo, IMC, etc. fijos, **el ejercicio no se asocia con la presión**. Entonces, en estos datos,
+el posible efecto del ejercicio sobre la enfermedad **no parece pasar por la presión** (la presión no actuaría como
+mediador del ejercicio). Es un **insumo clave para el DAG** de la Fase 4.
+
+### ¿Qué es Gauss-Markov y qué es BLUE?
+
+El **teorema de Gauss-Markov** dice que, si se cumplen ciertos supuestos, MCO es **BLUE** (en castellano **MELI**):
+*el mejor estimador lineal insesgado*.
+- **Insesgado:** en promedio le pega al valor real (no se equivoca siempre para el mismo lado).
+- **El mejor:** de todos los lineales insesgados, es el **más preciso** (menor varianza).
+
+| Supuesto | En criollo | Test | Resultado en el TP |
+|---|---|---|---|
+| Linealidad | la relación es una recta | gráfico residuos vs predichos | OK (las "rayas" son por el redondeo de la presión) |
+| **Homocedasticidad** | el tamaño del error es parecido para todos | **Breusch-Pagan** | **falla** → errores robustos HC3 |
+| Normalidad de residuos | errores con forma de campana | **Jarque-Bera** + Q-Q | rechaza, pero aceptable (asimetría 0,9; N grande) |
+| **Independencia** | el error de uno no "contagia" al siguiente | **Durbin-Watson** | **2,02 → OK** |
+| No multicolinealidad | las X no repiten información | **VIF** | OK (1 a 1,4) |
+
+**Ojo:** la normalidad **no** hace falta para que MCO sea BLUE; hace falta para que los tests t y F sean exactos.
+Con N enorme, el TCL los salva igual.
+
+### Breusch-Pagan y HC3: ¿qué es la heterocedasticidad?
+
+- **Homocedasticidad:** el error es del mismo tamaño para todos. *Una balanza que se equivoca ±1 kg pese 50 o 100 kg.*
+- **Heterocedasticidad:** el error cambia de tamaño. En el TP, el error es más grande en pacientes con presión predicha alta
+  (el desvío de los residuos pasa de ~13 a ~18 mmHg): en el gráfico la nube "se abre" a la derecha.
+- **Breusch-Pagan:** $H_0$: varianza constante. Hace una regresión de los **residuos al cuadrado** contra las X: si las X explican
+  el tamaño del error, la varianza no es constante. Dio **p ≈ 10⁻²²² → hay heterocedasticidad**.
+- **¿Qué rompe?** Los coeficientes siguen bien (insesgados), pero los **errores estándar y p-valores están mal calculados**.
+- **Remedio: errores estándar robustos HC3**, que no suponen varianza constante. Dieron casi iguales y **ninguna conclusión cambió**.
+
+**Frase para el oral:** *"Breusch-Pagan detectó heterocedasticidad; eso no sesga los coeficientes pero sí los errores estándar,
+así que usé errores robustos HC3 y las conclusiones no cambiaron."*
+
+### Jarque-Bera: ¿los residuos son normales?
+
+$$JB = \frac{n}{6}\left(S^2 + \frac{(K-3)^2}{4}\right)$$
+$S$ = asimetría y $K$ = curtosis de los residuos (una normal tiene $S = 0$ y $K = 3$). Si se alejan, JB crece.
+Dio p ≈ 0 (rechaza), pero, como con Shapiro, con N gigante rechaza siempre. La asimetría (0,9) está en el rango
+aceptable y hay **colas pesadas** (curtosis ≈ 5: algunas presiones muy altas). Con el TCL, **aceptable con advertencia**.
+
+### Durbin-Watson: ¿los errores son independientes?
+
+Mira si el residuo de un paciente se parece al del **siguiente** en la tabla.
+$$DW = \frac{\sum_{i=2}^{n}(e_i - e_{i-1})^2}{\sum e_i^2}$$
+Va de 0 a 4; **2 = sin autocorrelación**; regla: entre 1,5 y 2,5 está bien. Dio **2,02 → OK** (cada paciente es una persona distinta).
+
+### Outlier, leverage y Cook: ¿qué diferencia hay?
+
+| Concepto | Pregunta | Ejemplo | Regla | En el TP |
+|---|---|---|---|---|
+| **Outlier** (en Y) | ¿el modelo le erró muchísimo? | predijimos 120 y tiene 200 | residuo estudentizado $\lvert t_i\rvert > 3$ | ~760 |
+| **Leverage** (palanca, en X) | ¿sus X son muy raras? | 64 años con IMC 55 | $h_{ii} > 2(p+1)/n$ | ~8.300 |
+| **Influyente** | ¿si lo saco, cambian los coeficientes? | | **Cook** $> 4/n$ alerta, $> 0{,}5$ grave | ~4.500 alerta, **0 graves** (máx. 0,006) |
+
+- **Residuo estudentizado:** el residuo en "cantidad de desvíos" (para comparar a todos en la misma escala).
+- **Leverage:** qué tan lejos están las X de ese paciente del "paciente promedio".
+- **Distancia de Cook:** combina error grande **y** X raras: cuánto se moverían **todos** los coeficientes si lo sacara.
+
+**Qué hicimos:** son **casos reales** (presiones altas pero posibles), así que **no se borran "porque molestan"**.
+Chequeamos sacando los influyentes y con una **regresión robusta de Huber** (les da menos peso a los extremos):
+los coeficientes principales **cambian poco y no cambian de signo**; `active` sigue cerca de 0. **Conclusión robusta.**
+
+### Ridge y Lasso: ¿hacían falta?
+
+La **regularización** agrega una **"multa" por tener coeficientes grandes**, para estabilizarlos:
+- **Ridge (L2):** $\min \sum e_i^2 + \lambda \sum \beta_j^2$ → achica los coeficientes, **nunca los hace 0**. "Reparte" entre variables correlacionadas.
+- **Lasso (L1):** $\min \sum e_i^2 + \lambda \sum \lvert\beta_j\rvert$ → puede **anular** coeficientes (elige variables).
+- **ElasticNet:** mezcla de los dos.
+- $\lambda$ (lambda) = tamaño de la multa (0 = MCO normal). Se elige por **validación cruzada**. Antes hay que **estandarizar** las X.
+
+**En el TP:** probados sobre el modelo con peso, altura e IMC juntos, dieron **casi lo mismo que MCO** (solo "repartieron" un poco
+entre las tres colineales) y Lasso no anuló ninguna. Con 68.586 pacientes y 12 variables **hay datos de sobra**: la regularización
+sirve sobre todo con **pocas filas o muchas variables**. **Decisión:** MCO con solo IMC y errores HC3.
+
+### Conclusión de la Fase 2, Parte A
+
+1. El modelo explica ~13% de la presión (bajo pero normal en salud); el test F confirma que sirve.
+2. Lo que más sube la presión: **colesterol alto/muy alto (+4 a +6), ser hombre (+3), IMC (+0,75 por punto), edad (+0,4 por año)**.
+3. **La actividad física no se asocia con la presión** (p ≈ 0,50): insumo para el DAG.
+4. Heterocedasticidad resuelta con HC3; colas pesadas aceptables; independencia y VIF OK; sin influyentes graves.
+
+**En una frase:** *"La presión sube con colesterol, sexo masculino, IMC y edad; el ejercicio no la mueve una vez que controlo lo demás,
+así que en estos datos el efecto del ejercicio sobre la enfermedad no parece pasar por la presión."*
+
+# 11. Glosario de símbolos
 
 | Símbolo | Se lee | Qué es |
 |---|---|---|
@@ -1051,8 +1236,15 @@ comparables, y falta la Fase 4 para saber si es causal."*
 | $SS$, $MS$ | | suma de cuadrados, cuadrado medio |
 | $e^{\beta}$ | e a la beta | odds ratio en regresión logística |
 | IC | | intervalo de confianza |
+| $\varepsilon$ | épsilon | error de la regresión (lo que el modelo no explica) |
+| $\hat y$ | y sombrero | valor predicho por el modelo |
+| $e_i$ | | residuo: real menos predicho |
+| $R^2$ | erre cuadrado | % de la variación de Y que explica el modelo |
+| $\lambda$ | lambda | tamaño de la "multa" en Ridge/Lasso |
+| VIF | | factor de inflación de la varianza (multicolinealidad) |
+| $h_{ii}$ | | leverage (palanca) de un paciente |
 
-# 11. Preguntas para el oral
+# 12. Preguntas para el oral
 
 Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 
@@ -1091,10 +1283,23 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 33. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
 34. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
 35. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
+36. **¿Qué es una regresión lineal y cómo se estiman los betas?** Una fórmula de recta que explica un número con otros; MCO elige los betas que minimizan la suma de errores al cuadrado.
+37. **¿Qué significa ceteris paribus?** Cada coeficiente se lee con las demás variables fijas: edad +0,42 = un año más, mismo sexo, IMC, etc., suma 0,42 mmHg.
+38. **¿Por qué la presión y no `cardio` como Y?** La regresión lineal necesita Y continua; `cardio` es 0/1 (va con logística en Fase 3).
+39. **¿Qué es una dummy y qué es la categoría de referencia?** Una variable 0/1 por cada categoría menos una; los coeficientes se comparan contra la que queda (colesterol normal).
+40. **¿Qué es la multicolinealidad y cómo la resolviste?** Variables que repiten información; VIF de peso 83, IMC 78, altura 23; me quedé solo con el IMC.
+41. **El R² es 13%, ¿el modelo es malo?** No para interpretar: en salud es normal; sirve para estimar efectos, no para predecir a una persona.
+42. **¿Qué diferencia hay entre R² y R² ajustado?** El ajustado penaliza las variables extra; dieron casi iguales (0,133 y 0,132).
+43. **¿Qué te dice el coeficiente de `active`?** +0,1 con p = 0,50: con lo demás fijo, el ejercicio no se asocia con la presión; el efecto sobre la enfermedad no parece pasar por la presión.
+44. **¿Qué es Gauss-Markov / BLUE?** Si se cumplen los supuestos, MCO es el mejor estimador lineal insesgado (el más preciso entre los que en promedio aciertan).
+45. **¿Qué encontraste con Breusch-Pagan y qué hiciste?** Heterocedasticidad (p ≈ 0); no sesga los betas pero sí los errores estándar; usé errores robustos HC3 y nada cambió.
+46. **¿Para qué sirve Durbin-Watson y cuánto dio?** Chequea independencia de los errores; 2,02 (entre 1,5 y 2,5) → OK.
+47. **Diferencia entre outlier, leverage e influyente.** Outlier: el modelo le erra mucho (Y); leverage: X raras; influyente (Cook): si lo saco cambian los coeficientes. Ninguno grave (Cook máx. 0,006).
+48. **¿Usaste Ridge o Lasso?** Los probé: dieron casi igual que MCO porque hay datos de sobra; me quedé con MCO con solo IMC y HC3.
 
-# 12. Lo que falta (se completa a medida que avanzamos)
+# 13. Lo que falta (se completa a medida que avanzamos)
 
-- **Fase 2:** regresión lineal (Gauss-Markov), diagnóstico de residuos, VIF, Ridge/Lasso, PCA.
+- **Fase 2, Parte B:** PCA (reducir variables).
 - **Fase 3:** torneo de modelos (logística, Naive Bayes, árbol, Random Forest), métricas, calibración.
 - **Fase 4:** DAG, DoWhy, refutaciones, E-value, Double ML.
 - **Fase 5 y 6:** bitácora, app y defensa.
