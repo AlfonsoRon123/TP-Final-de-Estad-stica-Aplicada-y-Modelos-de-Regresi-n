@@ -785,6 +785,27 @@ Activos y sedentarios son casi iguales en edad, peso y colesterol, así que los 
 cambiar poco ese efecto. Los confusores seguros son edad y sexo; peso, colesterol y glucosa pueden ser mediadores,
 y eso se decide con el DAG en la Fase 4."*
 
+### "Casi todo dio significativo": ¿quiere decir que no influye en nada?
+
+**Al revés.** "Significativo" quiere decir que **la diferencia existe** (no es azar). **No** dice que sea **grande**.
+**Significativo ≠ importante.**
+
+**¿Por qué casi todo da significativo?** Porque tenemos **68.586 pacientes**. Con tantos datos el test es como una
+**balanza de laboratorio**: detecta hasta **1 gramo** de diferencia. Que la balanza note 1 gramo no quiere decir que
+1 gramo importe. Ejemplo del TP: activos y sedentarios difieren en **0,2 años de edad** (unos 2 meses). Es "significativo",
+pero en la práctica no le cambia nada a nadie.
+
+**Por eso siempre se miran juntos el p-valor y el tamaño de efecto:**
+
+| p-valor | Tamaño de efecto | Qué significa | Ejemplo del TP |
+|---|---|---|---|
+| chico (< 0,05) | grande o mediano | diferencia **real e importante** | edad vs `cardio` (d = 0,49) |
+| chico (< 0,05) | minúsculo | diferencia **real pero despreciable** | ronda A: edad, peso, colesterol vs `active` (d < 0,05) |
+| grande (≥ 0,05) | cualquiera | **no se puede afirmar** que haya diferencia | sexo vs `active` (p ≈ 0,12) |
+
+**Conclusión para la ronda A:** esas variables **influyen muy poco** en quién es activo (no "nada", pero casi).
+Por eso decimos que activos y sedentarios son **casi iguales**.
+
 ### ¿Activos y sedentarios son comparables? (filtro a)
 
 Casi todo da "significativo", pero los efectos son **minúsculos**: todos los **d de Cohen < 0,05** y
@@ -878,19 +899,20 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 17. **¿Qué dio?** 48,5% vs 53,3%, −4,7 puntos, IC [−5,7; −3,8], p ≈ 10⁻²³, V = 0,04: asociación real pero débil.
 18. **¿Cómo se calculan los esperados del chi² y qué son los gl?** E = total fila × total columna / total (lo que habría si no hubiera relación: 49,5% de enfermos en cada grupo); gl = (filas−1)(columnas−1) = 1.
 19. **¿Cómo interpretás el IC 95% [−5,7; −3,8]?** Es el rango plausible de la diferencia verdadera en la población; si repitiera el estudio 100 veces, ~95 intervalos atraparían el valor real. Como no incluye el 0, los activos tienen al menos 3,8 puntos menos de enfermos. Equivale a p < 0,05, pero además da el tamaño.
-20. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
-21. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
-22. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
-23. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
-24. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
-25. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
-26. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
-27. **¿Contra qué variable testeaste los posibles confusores?** Contra las dos: ronda A contra `active` (los grupos son casi iguales) y ronda B contra `cardio` (edad, peso/IMC y colesterol pesan fuerte). Un confusor tiene que pasar las dos.
-28. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
-29. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
-30. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
-31. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
-32. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
+20. **Si casi todo dio significativo en la ronda A, ¿esas variables influyen o no?** Significativo = la diferencia existe, no que sea grande. Con N enorme se detecta todo (0,2 años de edad); los tamaños de efecto minúsculos dicen que influyen muy poco.
+21. **Si p es tan chico, ¿por qué decís que el efecto es chico?** Porque con N grande todo da significativo; el tamaño de efecto (V = 0,04) es lo que mide la magnitud.
+22. **¿Qué es un ANOVA?** Un test de hipótesis que compara las medias de 3 o más grupos; $F$ = variación entre grupos / variación dentro de los grupos.
+23. **¿Tu ANOVA prueba que la edad causa colesterol alto?** No: solo muestra que la edad media difiere entre grupos de colesterol. La dirección causal la pone el conocimiento del tema. Lo usé para ver cómo se conectan los confusores (para el DAG).
+24. **¿Por qué ANOVA y no varios t-tests?** Por la inflación de alfa: con 3 comparaciones el riesgo de falso positivo sube a ~14%.
+25. **¿Qué ANOVA usaste y por qué?** ANOVA de Welch + Games-Howell, porque los residuos eran aceptablemente normales pero Levene rechazó varianzas iguales.
+26. **¿Qué es η² y cuánto dio?** Fracción de la variabilidad explicada por el grupo: 0,026 (chico).
+27. **¿Qué es un post-hoc?** Compara los pares después del ANOVA corrigiendo la inflación de alfa (Tukey, Games-Howell, Bonferroni).
+28. **¿Contra qué variable testeaste los posibles confusores?** Contra las dos: ronda A contra `active` (los grupos son casi iguales) y ronda B contra `cardio` (edad, peso/IMC y colesterol pesan fuerte). Un confusor tiene que pasar las dos.
+29. **¿Quiénes son tus confusores?** Seguros: edad y sexo. Dudosos (posibles mediadores): colesterol, glucosa, peso/IMC. Se decide con el DAG.
+30. **¿Por qué incluís el sexo si no dio significativo?** Porque los confusores se eligen por teoría, no solo por p-valores.
+31. **¿Cómo se controla un confusor?** Estratificando, con regresión logística (OR = $e^{\beta_1}$) o con propensity score / matching.
+32. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
+33. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
 
 # 12. Lo que falta (se completa a medida que avanzamos)
 
