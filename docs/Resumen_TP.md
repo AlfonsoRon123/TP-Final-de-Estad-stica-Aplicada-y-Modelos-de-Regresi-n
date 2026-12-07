@@ -11,7 +11,7 @@ lang: es
 > explicado qué es cada símbolo. Al final hay una sección de **preguntas para el oral** para practicar.
 > Se va actualizando a medida que avanza el TP.
 >
-> **Estado:** Fases 0 (datos), 1 (inferencia y ANOVA) y 2 (regresión lineal y PCA) terminadas. Faltan las Fases 3 a 6.
+> **Estado:** Fases 0 (datos), 1 (inferencia y ANOVA), 2 (regresión lineal y PCA) y 3 (torneo de modelos) terminadas. Faltan las Fases 4 a 6.
 
 # 0. Mapa del TP: qué se hace en cada fase
 
@@ -1418,7 +1418,188 @@ solo en Train para no filtrar información de Test."*
 2. **PCA:** 6 variables se resumen en 3 componentes (81%). PC1 = carga cardiometabólica, más alta en enfermos.
 3. Para la Fase 3 ya quedó hecho el **split 80/20** (Train/Test), estratificado por `cardio` (misma proporción de enfermos en los dos).
 
-# 12. Glosario de símbolos
+# 12. Fase 3: Torneo de modelos para predecir `cardio`
+
+### ¿Qué cambia en la Fase 3?
+
+Cambia la pregunta. Ya no es "¿qué efecto tiene cada variable?", sino **"dado un paciente, ¿qué tan probable es que
+esté enfermo?"**. Es **predecir**. Comparamos 4 modelos (logística, Naive Bayes, árbol y Random Forest) con reglas justas,
+como un torneo.
+
+Variables usadas: edad, sexo, IMC, presión alta y baja, colesterol y glucosa (dummies), fuma, alcohol y `active`.
+
+### ¿Cuáles son las reglas del torneo? (Train, validación cruzada y Test)
+
+Pensalo como estudiar para un examen:
+
+- **Train (80%, 54.868 pacientes) = los ejercicios para practicar.** Con esto se entrena cada modelo y se eligen sus
+  "perillas" (hiperparámetros).
+- **Validación cruzada = los simulacros.** Train se parte en 5 pedazos: se entrena con 4 y se prueba con el 5º, rotando
+  5 veces. Así comparo modelos **sin tocar Test**. Es "estratificada": cada pedazo mantiene el 50/50 de enfermos.
+- **Test (20%, 13.718 pacientes) = el examen final.** Se usa **una sola vez, al final**. Si lo uso para ajustar, es como
+  ver el examen antes de rendirlo: la nota sale inflada (trampa).
+
+### Regresión logística: ¿qué es?
+
+Es como la regresión lineal, pero para una Y de **0/1** (sano/enfermo). En vez de predecir Y directo, predice una
+**probabilidad** usando la curva **sigmoide**, una "S" que **siempre da entre 0 y 1**:
+
+$$P(\text{cardio}=1) = \frac{1}{1 + e^{-(\beta_0 + \beta_1 x_1 + \dots)}}$$
+
+- $e$ = el número 2,718... (la base de los logaritmos naturales).
+- $\beta_0 + \beta_1 x_1 + \dots$ = la misma "fórmula de recta" de siempre; la sigmoide la "aplasta" para que quede entre 0 y 1.
+- Equivale a decir: $\log\frac{p}{1-p} = \beta_0 + \beta_1 x_1 + \dots$ (el **logit**: log de los odds).
+- **Odds** $= \frac{p}{1-p}$: las "chances". Si p = 0,75, los odds son 3 a 1.
+- Los β se estiman por **máxima verosimilitud**: los β que hacen **más probables** los datos que observamos.
+
+**Odds ratio (OR) $= e^{\beta}$:** por cuánto **se multiplican las chances** de estar enfermo cuando la variable sube 1,
+ceteris paribus. **OR > 1 sube el riesgo; OR < 1 lo baja; OR = 1 no hace nada.**
+
+| Variable | OR | Qué significa |
+|---|---|---|
+| colesterol muy alto | **2,94** | casi **triplica** las chances vs normal |
+| colesterol alto | 1,45 | +45% de chances |
+| presión alta | 1,06 por mmHg | 10 mmHg más → $1{,}06^{10} \approx 1{,}75$: chances ×1,75 |
+| edad | 1,05 por año | cada año +5% de chances |
+| **activo** | **0,79** (IC 0,75 a 0,83) | los activos tienen **~21% menos chances**, con lo demás fijo |
+
+**Ojo:** el OR de `active` es una **asociación ajustada**, todavía no un efecto causal (eso es la Fase 4).
+
+### Naive Bayes: ¿qué es y por qué hay que calibrarlo?
+
+Usa el **teorema de Bayes**: para cada paciente calcula qué clase (sano o enfermo) es más probable dado lo que ve, y elige
+la más probable (**MAP**, máximo a posteriori):
+$$P(\text{clase} \mid x) \propto P(\text{clase}) \prod_j P(x_j \mid \text{clase})$$
+
+- $P(\text{clase})$ = qué tan común es la clase (acá 50/50).
+- $\prod_j$ = multiplicar sobre todas las variables; $P(x_j \mid \text{clase})$ = qué tan típico es ese valor en esa clase.
+- $\propto$ = "proporcional a".
+
+Es **"ingenuo"** porque supone que las variables son **independientes entre sí** (acá es falso: presión alta y baja van juntas).
+Por eso "cuenta dos veces" la misma información y sus probabilidades salen **sobreconfiadas** (pegadas a 0 o 1).
+
+**Calibrar** = corregir las probabilidades para que sean creíbles: si el modelo dice "70%", que de verdad el 70% de esos pacientes
+esté enfermo. Se mide con el **Brier** (ver métricas). Naive Bayes calibrado bajó el Brier de **0,23 a 0,20** sin cambiar el AUC:
+**calibrar arregla las probabilidades, no el orden** de quién es más riesgoso.
+
+### Árbol de decisión: ¿qué es el overfitting y la poda?
+
+Un árbol hace **preguntas de sí/no** ("¿presión alta > 129?") y va partiendo a los pacientes buscando grupos lo más "puros"
+posible (todos sanos o todos enfermos). La pureza se mide con **Gini**: $1 - \sum_k p_k^2$ ($p_k$ = proporción de cada clase en
+el grupo; 0 = grupo puro).
+
+- **Sin podar:** el árbol creció hasta **15.263 hojas**, acertó el **100% en Train**... y en validación cruzada su AUC cayó a **0,64**.
+  **Memorizó** en vez de aprender: eso es **overfitting** (sobreajuste). *Como el alumno que memoriza las respuestas del
+  práctico y en el examen, con preguntas nuevas, no sabe nada.*
+- **Poda por costo-complejidad:** $R_\alpha(T) = R(T) + \alpha\,|T|$ = error del árbol + una multa $\alpha$ por cada hoja ($|T|$ = cantidad de hojas).
+  Con $\alpha$ elegido por validación cruzada quedó con **7 hojas** y el AUC **subió a 0,78**.
+- La **primera pregunta del árbol** (nodo raíz) es sobre la **presión alta**: es la variable que mejor separa enfermos de sanos.
+
+### Random Forest: ¿qué es?
+
+Un **bosque** de muchos árboles (200). Cada árbol:
+
+- se entrena con una **muestra bootstrap** (sorteo con reposición) de Train, y
+- en cada corte mira solo **algunas variables** al azar.
+
+Así cada árbol se equivoca **distinto**, y al **promediarlos los errores se cancelan** (*bagging* + decorrelación).
+*Como preguntarle a 200 médicos distintos y quedarte con el promedio, en vez de confiar en uno solo.*
+
+- **OOB (out-of-bag):** cada árbol deja afuera ~37% de los pacientes en su sorteo; evaluarlo con ellos da una validación
+  "gratis" (acierto OOB = 0,74).
+- Hiperparámetros elegidos con `RandomizedSearchCV` (prueba combinaciones al azar con validación cruzada):
+  profundidad máxima 10, mínimo 5 pacientes por hoja, 50% de las variables por corte.
+
+### ¿Qué mide cada métrica?
+
+| Métrica | Qué mide, en criollo | Mejor si |
+|---|---|---|
+| **Accuracy** | % de aciertos | alto |
+| **Precision** | de los que marqué enfermos, cuántos lo son | alto |
+| **Recall** | de los enfermos de verdad, cuántos detecté | alto |
+| **F1** | equilibrio entre precision y recall (macro: promedia las 2 clases por igual; weighted: pondera por tamaño) | alto |
+| **ROC-AUC** | probabilidad de que el modelo le dé más riesgo a un enfermo que a un sano elegidos al azar (0,5 = tirar una moneda; 1 = perfecto) | alto |
+| **PR-AUC** | como ROC-AUC, pero enfocada en detectar enfermos | alto |
+| **Brier** | error de las probabilidades: $\frac{1}{n}\sum (p_i - y_i)^2$ ($p_i$ = probabilidad que dio el modelo; $y_i$ = 0 o 1 real) | **bajo** |
+| **Calibración** | si dice "70%", ¿el 70% está enfermo? (gráfico: un modelo calibrado sigue la diagonal) | sobre la diagonal |
+
+### ¿Quién ganó el torneo?
+
+| Modelo (en Test) | Accuracy | ROC-AUC | Brier |
+|---|---|---|---|
+| **Random Forest** | 0,730 | **0,798** | **0,182** |
+| Logística | 0,726 | 0,792 | 0,187 |
+| Árbol podado | 0,724 | 0,775 | 0,188 |
+| Naive Bayes calibrado | 0,705 | 0,766 | 0,196 |
+| Naive Bayes | 0,693 | 0,766 | 0,234 |
+
+- **Gana Random Forest (AUC ≈ 0,80)**, pero la **logística queda muy cerca (≈ 0,79)** y es mucho más fácil de explicar.
+- Naive Bayes es el peor y el menos calibrado.
+- **Ningún modelo pasa de ~0,80:** con estas variables hay un **techo** (falta información clínica).
+- En validación cruzada (anexo A.6) los resultados son **estables**: desvíos de ~0,003 entre pliegues.
+
+### ¿Qué es el umbral por costos?
+
+El modelo da una probabilidad; hay que decidir **a partir de cuánto** decimos "enfermo". Por defecto es **0,5**, pero eso supone
+que **los dos errores cuestan lo mismo**. En salud:
+
+- **Falso negativo** (enfermo que no detecto) → es **grave**.
+- **Falso positivo** (falsa alarma) → molesto, pero menos grave.
+
+Suponemos que un falso negativo cuesta **3 veces** más:
+$$\text{umbral} = \frac{C_{FP}}{C_{FP} + C_{FN}} = \frac{1}{1+3} = 0{,}25$$
+($C_{FP}$ = costo de una falsa alarma; $C_{FN}$ = costo de un enfermo no detectado). Con los datos (OOB de Train) dio **0,26**.
+
+| Umbral (en Test) | Enfermos no detectados | Falsas alarmas | Recall | Costo total |
+|---|---|---|---|---|
+| 0,50 | 2.117 | 1.582 | 0,69 | 7.933 |
+| **0,26** | **581** | 4.274 | **0,91** | **6.017** |
+
+Con umbral 0,26 se detecta el **91%** de los enfermos (en vez del 69%), a cambio de más falsas alarmas, y el **costo total baja**.
+**El umbral es una decisión clínica, no estadística.**
+
+### ¿Qué variables usa el modelo? Importancia por permutación vs MDI
+
+- **MDI** (la que trae el Random Forest): cuánto mejoran la pureza (Gini) los cortes con cada variable, en Train.
+  Está **sesgada** a favor de variables continuas con muchos valores distintos.
+- **Permutación** (la confiable): en **Test**, se **mezcla al azar** una columna y se mide cuánto cae el AUC. Si el modelo
+  empeora mucho, esa variable importaba. *Es como sacarle una pieza al motor y ver si sigue andando.*
+
+| Variable | MDI (Train) | Permutación (Test) |
+|---|---|---|
+| presión alta | 0,51 | **0,185** |
+| edad | 0,16 | 0,037 |
+| colesterol muy alto | 0,07 | 0,031 |
+| IMC | 0,07 | 0,006 |
+| presión baja | 0,16 | 0,004 |
+| activo | 0,01 | 0,002 |
+
+- Lo que más usa el modelo: **presión alta** (por lejos), **edad** y **colesterol muy alto**.
+- **Presión baja** parece importante por MDI (0,16) pero casi nada por permutación (0,004): es el **sesgo de MDI** y además
+  repite la información de la presión alta. Mejor confiar en permutación.
+- **`active` es de las menos importantes para predecir.**
+
+### ¿Si `active` casi no sirve para predecir, quiere decir que el ejercicio no tiene efecto?
+
+**No. Predecir ≠ causar.** Que la presión sea la mejor para **predecir** no la convierte en la **palanca** que conviene mover.
+Una variable importante puede ser un **confusor**, un **reflejo** (proxy) de otra cosa, o incluso una **consecuencia** de la
+enfermedad. Y una variable que predice poco (como `active`) puede tener un **efecto causal real pero chico**.
+Para saber **qué pasa si intervenimos** (si hacemos que alguien sea activo: $do(\text{active}=1)$) hace falta la **Fase 4**.
+
+**Frase para el oral:** *"El Random Forest fue el mejor (AUC 0,80), apenas por encima de la logística (0,79), que es más
+interpretable. La presión alta es la variable más importante para predecir, pero importancia predictiva no es efecto causal:
+eso lo responde la Fase 4."*
+
+### Conclusión de la Fase 3
+
+1. **Ganó Random Forest (AUC 0,80)**; la logística quedó muy cerca (0,79) y se explica mejor. Hay un techo de ~0,80.
+2. En la logística, **activo tiene OR = 0,79**: ~21% menos chances de enfermedad, ajustando por lo demás (asociación, no causa).
+3. El **árbol sin podar sobreajusta** (100% en Train, 0,64 en CV); podado (7 hojas) mejora a 0,78.
+4. **Calibrar** arregla las probabilidades (Brier de Naive Bayes 0,23 → 0,20).
+5. Con costos 3 a 1, el **umbral óptimo es 0,26**: detecta el 91% de los enfermos.
+6. Lo que más predice: **presión alta, edad, colesterol muy alto**. `active` predice poco, pero **predecir ≠ causar**.
+
+# 13. Glosario de símbolos
 
 | Símbolo | Se lee | Qué es |
 |---|---|---|
@@ -1450,8 +1631,13 @@ solo en Train para no filtrar información de Test."*
 | $h_{ii}$ | | leverage (palanca) de un paciente |
 | PC | | componente principal (variable nueva del PCA) |
 | $w$ | | loading: peso de cada variable en un componente |
+| OR | odds ratio | $e^{\beta}$: por cuánto se multiplican las chances |
+| $\alpha$ (en árboles) | alfa | multa por cada hoja en la poda (no confundir con el nivel de significación) |
+| AUC | | área bajo la curva ROC (0,5 = azar, 1 = perfecto) |
+| $C_{FP}$, $C_{FN}$ | | costo de una falsa alarma / de un enfermo no detectado |
+| $do(\cdot)$ | operador do | "intervenir": forzar el valor de una variable |
 
-# 13. Preguntas para el oral
+# 14. Preguntas para el oral
 
 Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 
@@ -1512,9 +1698,21 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 55. **¿Cuántos componentes elegiste y por qué?** 3: tienen autovalor > 1 (Kaiser) y suman 81% de la varianza (entre 70 y 90%).
 56. **¿Qué es PC1?** Carga cardiometabólica (peso, IMC y presiones, 40%); es mayor en los enfermos (+0,6 vs −0,57).
 57. **¿El PCA separa enfermos de sanos?** Solo en parte: las nubes se superponen mucho; separar es trabajo de los modelos de la Fase 3.
+58. **¿Cómo organizaste el torneo de modelos?** Train 80% para entrenar y elegir hiperparámetros, validación cruzada de 5 pliegues estratificada para comparar, y Test 20% una sola vez al final, como examen.
+59. **¿Por qué no se puede usar Test para ajustar?** Porque sería ver el examen antes: el resultado queda optimista (inflado).
+60. **¿Qué es la regresión logística?** Una regresión para Y de 0/1 que da una probabilidad con la sigmoide; los β se leen como OR = e^β.
+61. **¿Qué OR dio `active` y qué significa?** 0,79 (IC 0,75 a 0,83): los activos tienen ~21% menos chances, con lo demás fijo. Es asociación ajustada, no causa.
+62. **¿Por qué Naive Bayes es "ingenuo" y por qué se calibra?** Supone variables independientes (falso: presión alta y baja van juntas), así que da probabilidades sobreconfiadas; calibrar las corrige (Brier 0,23 → 0,20).
+63. **¿Qué es el overfitting? Dame el ejemplo del TP.** Memorizar Train: el árbol sin podar tuvo 15.263 hojas, 100% en Train y AUC 0,64 en CV; podado (7 hojas) subió a 0,78.
+64. **¿Qué es un Random Forest?** Muchos árboles con muestras bootstrap y variables al azar; se promedian y los errores se cancelan.
+65. **¿Qué es el ROC-AUC?** La probabilidad de que el modelo le dé más riesgo a un enfermo que a un sano al azar; 0,5 = moneda, 1 = perfecto.
+66. **¿Qué mide el Brier?** El error de las probabilidades (promedio de (p − y)²); más chico es mejor.
+67. **¿Quién ganó y por qué no elegirías siempre el ganador?** Random Forest (0,80), pero la logística (0,79) casi empata y es mucho más interpretable.
+68. **¿Qué es el umbral por costos y cuánto dio?** Si un falso negativo cuesta 3 veces más, umbral = 1/(1+3) = 0,25; con datos 0,26, detecta el 91% de los enfermos y baja el costo total.
+69. **¿Por qué permutación y no MDI?** MDI está sesgada a variables continuas (presión baja parecía importante y no lo es); permutación mide en Test cuánto cae el AUC al mezclar la variable.
+70. **Si `active` predice poco, ¿el ejercicio no sirve?** No: predecir ≠ causar. Una variable puede predecir poco y tener efecto causal; eso se ve en la Fase 4.
 
-# 14. Lo que falta (se completa a medida que avanzamos)
+# 15. Lo que falta (se completa a medida que avanzamos)
 
-- **Fase 3:** torneo de modelos (logística, Naive Bayes, árbol, Random Forest), métricas, calibración.
 - **Fase 4:** DAG, DoWhy, refutaciones, E-value, Double ML.
 - **Fase 5 y 6:** bitácora, app y defensa.
