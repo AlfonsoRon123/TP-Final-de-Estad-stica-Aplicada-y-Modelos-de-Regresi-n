@@ -1125,6 +1125,55 @@ el momento de la medición). Para **interpretar efectos** no hace falta un R² a
 | fuma | +0,3 | **no** significativo (p ≈ 0,16) |
 | **activo** | **+0,1** | **no** significativo (**p ≈ 0,50**, IC de −0,19 a +0,39) |
 
+### ¿Cuál fue la fórmula final de la regresión?
+
+**La fórmula general (con símbolos):**
+$$\widehat{\text{presión}} = \beta_0 + \beta_1\,\text{edad} + \beta_2\,\text{hombre} + \beta_3\,\text{IMC} + \beta_4\,\text{col}_2 + \beta_5\,\text{col}_3 + \beta_6\,\text{gluc}_2 + \beta_7\,\text{gluc}_3 + \beta_8\,\text{fuma} + \beta_9\,\text{alcohol} + \beta_{10}\,\text{activo}$$
+
+**La fórmula con los números del TP** (los coeficientes son los mismos con o sin HC3; HC3 solo cambia los errores estándar):
+
+$$\begin{aligned}
+\widehat{\text{presión}} = {} & 81{,}32 + 0{,}42\,\text{edad} + 3{,}25\,\text{hombre} + 0{,}75\,\text{IMC} \\
+& + 4{,}26\,\text{col}_2 + 6{,}31\,\text{col}_3 + 1{,}50\,\text{gluc}_2 - 1{,}22\,\text{gluc}_3 \\
+& + 0{,}33\,\text{fuma} + 0{,}91\,\text{alcohol} + 0{,}10\,\text{activo}
+\end{aligned}$$
+
+| Término | Valor | Qué significa en criollo |
+|---|---|---|
+| intercepto $\beta_0$ | 81,32 | punto de partida (presión con todo en 0; no tiene sentido real, nadie tiene 0 años e IMC 0) |
+| edad (años) | +0,42 | cada año suma 0,42 mmHg |
+| hombre (1 = sí, 0 = no) | +3,25 | ser hombre suma 3,25 mmHg |
+| IMC | +0,75 | cada punto de IMC suma 0,75 mmHg |
+| col₂ (1 si colesterol alto) | +4,26 | colesterol alto suma 4,26 vs normal |
+| col₃ (1 si muy alto) | +6,31 | colesterol muy alto suma 6,31 vs normal |
+| gluc₂ / gluc₃ | +1,50 / −1,22 | glucosa alta / muy alta vs normal |
+| fuma (0/1) | +0,33 | no significativo (p ≈ 0,18) |
+| alcohol (0/1) | +0,91 | chico, significativo (p ≈ 0,003) |
+| activo (0/1) | +0,10 | **no significativo** (p ≈ 0,50) |
+
+Las variables 0/1 funcionan como "interruptores": si valen 1 suman su coeficiente, si valen 0 no suman nada.
+Si el paciente tiene colesterol normal, col₂ y col₃ valen 0 los dos.
+
+**Ejemplo 1:** hombre de 55 años, IMC 28, colesterol alto, glucosa normal, no fuma, no toma, activo.
+
+| Término | Cuenta | Suma |
+|---|---|---|
+| intercepto | | 81,32 |
+| edad | 0,42 × 55 | 22,95 |
+| hombre | 3,25 × 1 | 3,25 |
+| IMC | 0,75 × 28 | 20,90 |
+| colesterol alto | 4,26 × 1 | 4,26 |
+| activo | 0,10 × 1 | 0,10 |
+| **presión predicha** | | **≈ 132,8 mmHg** |
+
+**Ejemplo 2:** mujer de 45 años, IMC 23, todo normal, sedentaria:
+81,32 + 0,42 × 45 + 0,75 × 23 = 81,32 + 18,78 + 17,17 ≈ **117,3 mmHg**.
+
+(Las cuentas usan los coeficientes con todos sus decimales: 0,4173 y 0,7465.)
+
+**Ojo:** es la presión **promedio** que el modelo espera para gente así. Una persona real puede estar bastante
+arriba o abajo (el modelo explica solo el 13%: el resto es el error $\varepsilon$).
+
 ### ¿Por qué es tan importante que `active` dé p = 0,50?
 
 Porque dice que, con edad, sexo, IMC, etc. fijos, **el ejercicio no se asocia con la presión**. Entonces, en estos datos,
@@ -1317,19 +1366,20 @@ Intentá contestarlas en voz alta antes de mirar la respuesta corta.
 34. **¿Qué es un odds ratio?** Cuántas veces se multiplican los odds de enfermarse por ser activo; < 1 protege, 1 no hay efecto.
 35. **¿Por qué fumar parece proteger?** Datos autodeclarados / causalidad inversa / confusores (los fumadores son más hombres y jóvenes). Asociación ≠ causalidad.
 36. **¿Qué es una regresión lineal y cómo se estiman los betas?** Una fórmula de recta que explica un número con otros; MCO elige los betas que minimizan la suma de errores al cuadrado.
-37. **¿Qué significa ceteris paribus?** Cada coeficiente se lee con las demás variables fijas: edad +0,42 = un año más, mismo sexo, IMC, etc., suma 0,42 mmHg.
-38. **¿Por qué la presión y no `cardio` como Y?** La regresión lineal necesita Y continua; `cardio` es 0/1 (va con logística en Fase 3).
-39. **¿Qué es una dummy y qué es la categoría de referencia?** Una variable 0/1 por cada categoría menos una; los coeficientes se comparan contra la que queda (colesterol normal).
-40. **¿Qué es la multicolinealidad y cómo la resolviste?** Variables que repiten información; VIF de peso 83, IMC 78, altura 23; me quedé solo con el IMC.
-41. **El R² es 13%, ¿el modelo es malo?** No para interpretar: en salud es normal; sirve para estimar efectos, no para predecir a una persona.
-42. **¿Qué diferencia hay entre R² y R² ajustado?** El ajustado penaliza las variables extra; dieron casi iguales (0,133 y 0,132).
-43. **¿Qué te dice el coeficiente de `active`?** +0,1 con p = 0,50: con lo demás fijo, el ejercicio no se asocia con la presión; el efecto sobre la enfermedad no parece pasar por la presión.
-44. **¿Qué es Gauss-Markov / BLUE?** Si se cumplen los supuestos, MCO es el mejor estimador lineal insesgado (el más preciso entre los que en promedio aciertan).
-45. **¿Qué encontraste con Breusch-Pagan y qué hiciste?** Heterocedasticidad (p ≈ 0); no sesga los betas pero sí los errores estándar; usé errores robustos HC3 y nada cambió.
-46. **¿Para qué sirve Durbin-Watson y cuánto dio?** Chequea independencia de los errores; 2,02 (entre 1,5 y 2,5) → OK.
-47. **Diferencia entre outlier, leverage e influyente.** Outlier: el modelo le erra mucho (Y); leverage: X raras; influyente (Cook): si lo saco cambian los coeficientes. Ninguno grave (Cook máx. 0,006).
-48. **¿Qué es Ridge?** Una regresión que suma una multa λ·Σβ² para que los coeficientes no se disparen con multicolinealidad; con λ = 0 es MCO; a diferencia de Lasso, nunca lleva un β a 0.
-49. **¿Usaste Ridge o Lasso?** Los probé: dieron casi igual que MCO porque hay datos de sobra; me quedé con MCO con solo IMC y HC3.
+37. **¿Cuál fue la fórmula final?** Presión = 81,32 + 0,42·edad + 3,25·hombre + 0,75·IMC + 4,26·col alto + 6,31·col muy alto + 1,50·gluc alta − 1,22·gluc muy alta + 0,33·fuma + 0,91·alcohol + 0,10·activo. Ej.: hombre de 55, IMC 28, colesterol alto, activo → ≈ 133 mmHg.
+38. **¿Qué significa ceteris paribus?** Cada coeficiente se lee con las demás variables fijas: edad +0,42 = un año más, mismo sexo, IMC, etc., suma 0,42 mmHg.
+39. **¿Por qué la presión y no `cardio` como Y?** La regresión lineal necesita Y continua; `cardio` es 0/1 (va con logística en Fase 3).
+40. **¿Qué es una dummy y qué es la categoría de referencia?** Una variable 0/1 por cada categoría menos una; los coeficientes se comparan contra la que queda (colesterol normal).
+41. **¿Qué es la multicolinealidad y cómo la resolviste?** Variables que repiten información; VIF de peso 83, IMC 78, altura 23; me quedé solo con el IMC.
+42. **El R² es 13%, ¿el modelo es malo?** No para interpretar: en salud es normal; sirve para estimar efectos, no para predecir a una persona.
+43. **¿Qué diferencia hay entre R² y R² ajustado?** El ajustado penaliza las variables extra; dieron casi iguales (0,133 y 0,132).
+44. **¿Qué te dice el coeficiente de `active`?** +0,1 con p = 0,50: con lo demás fijo, el ejercicio no se asocia con la presión; el efecto sobre la enfermedad no parece pasar por la presión.
+45. **¿Qué es Gauss-Markov / BLUE?** Si se cumplen los supuestos, MCO es el mejor estimador lineal insesgado (el más preciso entre los que en promedio aciertan).
+46. **¿Qué encontraste con Breusch-Pagan y qué hiciste?** Heterocedasticidad (p ≈ 0); no sesga los betas pero sí los errores estándar; usé errores robustos HC3 y nada cambió.
+47. **¿Para qué sirve Durbin-Watson y cuánto dio?** Chequea independencia de los errores; 2,02 (entre 1,5 y 2,5) → OK.
+48. **Diferencia entre outlier, leverage e influyente.** Outlier: el modelo le erra mucho (Y); leverage: X raras; influyente (Cook): si lo saco cambian los coeficientes. Ninguno grave (Cook máx. 0,006).
+49. **¿Qué es Ridge?** Una regresión que suma una multa λ·Σβ² para que los coeficientes no se disparen con multicolinealidad; con λ = 0 es MCO; a diferencia de Lasso, nunca lleva un β a 0.
+50. **¿Usaste Ridge o Lasso?** Los probé: dieron casi igual que MCO porque hay datos de sobra; me quedé con MCO con solo IMC y HC3.
 
 # 13. Lo que falta (se completa a medida que avanzamos)
 
