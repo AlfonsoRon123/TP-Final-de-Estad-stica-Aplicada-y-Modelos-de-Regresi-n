@@ -11,7 +11,7 @@ Plantilla de cada entrada:
 - **Decisiones y por qué:**
 - **Próximo paso:**
 
-**Estado:** Fase 0 (datos) y Fase 1 (inferencia y ANOVA) terminadas. Esta bitácora se actualiza al cerrar cada fase.
+**Estado:** Fase 0 (datos), Fase 1 (inferencia y ANOVA) y Fase 2 parte A (regresión lineal) terminadas. Falta Fase 2 parte B (PCA). Esta bitácora se actualiza al cerrar cada fase.
 
 ---
 
@@ -42,13 +42,17 @@ cardiovascular, una vez que tenemos en cuenta las demás características del pa
 - Estructura del repo (data, notebooks, src, app, tests), README y requirements.
 - Fase 0: carga, diccionario de variables, limpieza de valores imposibles (se conservó el 98% de los datos) y EDA.
 - Fase 1: test de asociación T-Y, búsqueda de confusores y ANOVA.
+- Fase 2A (07/12/2026): regresión lineal de la presión sistólica (`ap_hi`) con diagnóstico de supuestos, outliers y regularización.
 
 **Resultados clave hasta ahora:**
 - Activos: 48,5% de enfermos; sedentarios: 53,3%. Diferencia −4,7 puntos (IC 95%: −5,7 a −3,8), χ² p ≈ 7·10⁻²³,
   pero V de Cramér = 0,04 (asociación débil).
 - Activos y sedentarios son muy parecidos en todas las demás variables (todos los efectos con T son d < 0,05, V < 0,03).
+- Regresión de la presión: R² = 0,133. Ceteris paribus suben la presión el colesterol (+4,3 y +6,3 mmHg), ser hombre (+3,3),
+  el IMC (+0,75 por punto) y la edad (+0,42 por año). **`active` no se asocia con la presión** (coef. 0,10, p = 0,50):
+  el posible efecto del ejercicio sobre `cardio` no parecería pasar por la presión (insumo para el DAG).
 
-**Próximo paso:** Fase 2 (regresión lineal con diagnóstico de supuestos y PCA).
+**Próximo paso:** Fase 2 parte B (PCA).
 
 ---
 
@@ -68,6 +72,14 @@ _Tabla con cada técnica, el supuesto que necesita, cómo lo verifiqué, si se c
 | ANOVA edad ~ colesterol | Normalidad de los **residuos** | Skew −0,28, curtosis −0,79, Q-Q de residuos | Sí | Se puede usar la versión paramétrica. |
 | ANOVA edad ~ colesterol | Igualdad de varianzas entre los 3 grupos | Levene: p ≈ 10⁻¹⁰¹ | **No** | **ANOVA de Welch + post-hoc Games-Howell**. ANOVA clásico y Kruskal-Wallis solo como comparación (los tres coinciden). |
 | Todos los tests | Muchas comparaciones inflan el error tipo I | ~20 tests; Bonferroni α/20 = 0,0025 | Parcial | Las conclusiones principales se mantienen; varias diferencias minúsculas según `active` dejarían de ser significativas. Se reporta siempre tamaño de efecto. |
+| Regresión: elección de Y | Y continua | `ap_hi` es continua (mmHg) | Sí | Regresión lineal de la presión. Se excluyen `ap_lo` (misma medición) y `cardio` (consecuencia, no causa). |
+| Regresión (modelo 1) | No multicolinealidad (VIF < 5) | VIF con peso, altura e IMC juntos | **No**: peso 83, IMC 78, altura 23 | Se deja solo el IMC (combina peso y altura). Modelo final: todos los VIF entre 1,0 y 1,4. |
+| Regresión (modelo final) | Linealidad | Gráfico residuos vs predichos | Sí (rayas por redondeo de la presión) | Se mantiene el modelo lineal. |
+| Regresión | Homocedasticidad | Breusch-Pagan: p ≈ 10⁻²²² ; desvío del residuo de 13 a 18 mmHg según lo predicho | **No** | Errores estándar robustos **HC3**. Ninguna conclusión cambió. |
+| Regresión | Normalidad de residuos | Jarque-Bera p ≈ 0; skew 0,90; curtosis 5,1; Q-Q con cola derecha | Parcial (skew OK, colas pesadas) | Aceptable por N grande y TCL; colas pesadas declaradas como limitación. |
+| Regresión | Independencia | Durbin-Watson = 2,02 | Sí (rango 1,5 a 2,5) | Sin cambios. |
+| Regresión | Sin puntos que dominen el ajuste | Residuo estudentizado, leverage y Cook | 764 outliers, 4.493 con Cook > 4/n, pero Cook máx. 0,006 (ninguno > 0,5) | Son casos reales: no se borran. Con y sin ellos, y con Huber, las conclusiones se mantienen. |
+| Regularización | ¿Hace falta Ridge/Lasso? | RidgeCV y LassoCV sobre el modelo 1, estandarizado | No hace falta | Coeficientes casi iguales a MCO; Lasso no anula ninguna. Con 68.586 filas y 12 variables sobran datos. Se usa MCO + HC3. |
 | Selección de confusores | Que la estadística alcance para elegirlos | Dos filtros: asociado con T y con Y | No alcanza | Sexo entra por teoría aunque no pasó los filtros; colesterol, glucosa y peso/IMC pueden ser **mediadores**: se decide con el DAG en la Fase 4. |
 
 ---
@@ -92,6 +104,14 @@ _Qué probé que NO funcionó, por qué creo que falló y qué aprendí de eso._
 - **Por qué falló:** el ANOVA clásico supone que las varianzas de todos los grupos son iguales, y acá no lo son.
 - **Qué aprendí / qué cambié:** seguí el árbol de decisión y usé **ANOVA de Welch + Games-Howell**. El ANOVA clásico
   quedó solo como comparación. Esta vez las conclusiones coincidieron, pero no siempre pasa.
+
+### Experimento fallido 3: regresión con peso, altura e IMC a la vez
+- **Qué probé:** un primer modelo de la presión con las tres variables de tamaño corporal.
+- **Qué pasó:** VIF de 83 (peso), 78 (IMC) y 23 (altura), muy por encima del límite de 10.
+- **Por qué falló:** el IMC se calcula con el peso y la altura, así que las tres cuentan la misma historia y el modelo
+  no puede separar el efecto de cada una (coeficientes inestables).
+- **Qué aprendí / qué cambié:** me quedé solo con el IMC. Probé también Ridge y Lasso como alternativa: con tantos datos
+  casi no cambian nada, así que sacar las variables redundantes fue la solución más simple e interpretable.
 
 ### Problema técnico: pandas 3 bloqueado en Windows
 - **Qué pasó:** al instalar las librerías en el `.venv`, Smart App Control de Windows bloqueó pandas 3.x.
@@ -129,6 +149,12 @@ y cómo los verifiqué (tests, documentación, comparando resultados)._
   colesterol, glucosa) dejarían de ser significativas, y se corrigió el texto.
 - **Versiones de librerías:** en un script de prueba, el código de la IA usaba nombres de columnas de pingouin de versiones viejas
   (`p-unc`); en pingouin 0.7 se llama `p_unc`. Se detectó al correr el código y se ajustó.
+- **Código que no terminaba:** en la Fase 2, la función de statsmodels para el residuo estudentizado externo no terminó
+  en más de 4 minutos con 68.586 filas y hubo que cortarla. Se reemplazó por la fórmula directa (a partir del residuo
+  estudentizado interno), que da lo mismo en menos de un segundo.
+- **Textos exagerados:** la primera redacción de la Fase 2 decía que, sin los puntos influyentes, los coeficientes
+  "casi no cambian", y que Ridge y Lasso daban coeficientes "casi idénticos". Al comparar con las tablas se ajustó: el
+  coeficiente de sexo baja de 3,3 a 2,7 (cambia poco pero no "nada") y Ridge reparte algo del efecto entre peso, altura e IMC.
 - **No asumir:** el dataset no dice qué código de `gender` es cada sexo. En vez de suponerlo, se verificó con los
   datos (el grupo 2 mide ~8,6 cm más → 2 = hombre).
 
