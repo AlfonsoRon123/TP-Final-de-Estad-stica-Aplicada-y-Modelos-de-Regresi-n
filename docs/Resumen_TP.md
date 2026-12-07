@@ -13,6 +13,21 @@ lang: es
 >
 > **Estado:** Fase 0 (datos) y Fase 1 (inferencia y ANOVA) terminadas. Fases 2 a 6 pendientes.
 
+# 0. Mapa del TP: qué se hace en cada fase
+
+| Fase | Tema | Puntos | Qué se hace, en una frase |
+|---|---|---|---|
+| **0** | Datos | (base de todo) | Cargar el dataset, limpiar errores (duplicados, valores imposibles) y mirar los datos (EDA). |
+| **1** | Inferencia y ANOVA | 15 | Tests de hipótesis: ¿hay asociación entre ejercicio y enfermedad? ¿quiénes son los posibles confusores? |
+| **2** | Regresión y PCA | 15 | Modelo lineal (mínimos cuadrados), chequear sus supuestos, outliers, multicolinealidad, regularización y reducir variables con PCA. |
+| **3** | Torneo de modelos | 20 | Comparar modelos que **predicen** `cardio` (logística, Naive Bayes, árbol, Random Forest) con un protocolo justo y elegir el mejor. |
+| **4** | Causalidad | 25 | Dibujar el DAG y estimar el **efecto causal** del ejercicio controlando confusores (DoWhy, refutaciones, Double ML). |
+| **5** | Scrum y bitácora | 10 | Diario del proyecto: decisiones, supuestos, experimentos fallidos, DAG y uso de la IA. |
+| **6** | Deploy y defensa | 15 | Publicar la app (Streamlit), código prolijo con tests, y la defensa oral. |
+
+**La idea que une todo:** la Fase 1 ve **si hay relación**, la 2 y la 3 **modelan y predicen**, y la 4 responde
+la pregunta de verdad: **¿el ejercicio causa menos enfermedad?**
+
 # 1. La pregunta del TP
 
 ### ¿Qué quiero averiguar?
@@ -843,6 +858,36 @@ Casi todo da "significativo", pero los efectos son **minúsculos**: todos los **
 todas las **V de Cramér < 0,03** (por ejemplo, 0,2 años de diferencia de edad). Es el efecto "N gigante".
 El **sexo** ni siquiera da significativo (p ≈ 0,12). **Conclusión: los grupos son casi iguales** → buena noticia para la parte causal.
 
+### ¿Iguales en qué? ¿Y qué quiere decir que la comparación no está "contaminada"?
+
+**Iguales en estas características** (diferencia entre activos y sedentarios, datos del notebook):
+
+| Característica | Activos vs sedentarios | Tamaño de la diferencia |
+|---|---|---|
+| edad | 53,26 vs 53,43 años (≈ 0,2 años, unos 2 meses) | d = −0,026 (nada) |
+| altura | 164,4 vs 164,5 cm | d = −0,021 (nada) |
+| peso | 74,0 vs 74,6 kg | d = −0,045 (nada) |
+| IMC | 27,4 vs 27,6 | d = −0,038 (nada) |
+| sexo | misma proporción de hombres y mujeres | p = 0,12, V = 0,006 (ni siquiera significativo) |
+| fuma | casi igual | V = 0,025 (nada) |
+| alcohol | casi igual | V = 0,024 (nada) |
+| colesterol | casi igual | V = 0,013 (nada) |
+| glucosa | casi igual | V = 0,012 (nada) |
+
+**¿Qué es "contaminada"?** Una comparación está contaminada cuando el efecto del ejercicio **se mezcla** con el
+efecto de otra cosa. **Ejemplo inventado:** si los activos tuvieran en promedio **35 años** y los sedentarios **60**,
+los sedentarios se enfermarían más **por viejos**, no por no hacer ejercicio. La diferencia en `cardio` sería una
+mezcla de "ejercicio + edad", y no sabríamos cuánto es de cada uno.
+
+**En nuestro TP no pasa eso:** la edad difiere solo **2 meses** entre los grupos. Dos meses de edad no pueden explicar
+4,7 puntos de diferencia en enfermedad. Lo mismo con el resto de las variables. Entonces la diferencia que vemos es
+**casi toda del ejercicio** (o de cosas que **no medimos**, como dieta o nivel socioeconómico: esa es la limitación).
+
+**Frase para el oral:** *"Activos y sedentarios son casi iguales en edad, peso, sexo, colesterol y hábitos: todas las
+diferencias tienen d menor a 0,05 o V menor a 0,03. Por eso la comparación casi no está contaminada por los confusores
+observados, y espero que al ajustar en la Fase 4 el efecto cambie poco. El riesgo que queda son confusores que no
+están en el dataset."*
+
 ### ¿Qué variables se asocian con la enfermedad? (filtro b)
 
 | Variable | Efecto | Lectura |
@@ -949,6 +994,23 @@ son tres grupos y así evito la inflación de alfa. Los residuos tenían forma d
 dispersiones eran distintas, así que usé ANOVA de Welch con Games-Howell. Dio que la edad sube con el colesterol,
 de 52,8 a 56,2 años, y los tres pares difieren. Pero η² es 0,026: el efecto es chico. Me sirve para el DAG: edad y
 colesterol están conectados, así que los controlo juntos."*
+
+### Conclusión de la Fase 1 (todo junto)
+
+1. **Hay asociación entre ejercicio y enfermedad:** los activos tienen **48,5%** de enfermos y los sedentarios **53,3%**:
+   **4,7 puntos menos**, IC 95% [−5,7; −3,8], p ≈ 10⁻²³. Es **real**.
+2. **Pero es débil:** V de Cramér = **0,04**.
+3. **Los grupos son comparables:** activos y sedentarios son casi iguales en todo lo que medimos (d < 0,05, V < 0,03),
+   así que la comparación casi no está contaminada por confusores **observados**.
+4. **Lo que sí pesa en la enfermedad:** edad (d = 0,49), peso/IMC (d ≈ 0,37–0,39) y colesterol (V = 0,22).
+5. **Confusores:** seguros **edad y sexo**; dudosos **peso/IMC, colesterol y glucosa** (pueden ser mediadores);
+   fuma y alcohol, débiles.
+6. **ANOVA:** la edad sube con el colesterol (52,8 → 53,7 → 56,2), pero el efecto es chico (η² = 0,026):
+   en el DAG van conectados.
+7. **Todavía es asociación, no causalidad.** Para decir que el ejercicio **causa** menos enfermedad hace falta la Fase 4.
+
+**En una frase:** *"Los activos se enferman 4,7 puntos menos; la asociación es real pero débil, los grupos son
+comparables, y falta la Fase 4 para saber si es causal."*
 
 # 10. Glosario de símbolos
 
