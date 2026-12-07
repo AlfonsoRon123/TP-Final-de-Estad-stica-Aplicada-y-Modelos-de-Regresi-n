@@ -11,7 +11,7 @@ Plantilla de cada entrada:
 - **Decisiones y por qué:**
 - **Próximo paso:**
 
-**Estado:** Fase 0 (datos), Fase 1 (inferencia y ANOVA) y Fase 2 parte A (regresión lineal) terminadas. Falta Fase 2 parte B (PCA). Esta bitácora se actualiza al cerrar cada fase.
+**Estado:** Fases 0, 1 y 2 (regresión lineal y PCA) terminadas. Sigue la Fase 3 (torneo de modelos). Esta bitácora se actualiza al cerrar cada fase.
 
 ---
 
@@ -46,6 +46,7 @@ cardiovascular, una vez que tenemos en cuenta las demás características del pa
 - Revisión de la Fase 2A: el cuerpo del notebook se recortó a lo que responde la pregunta (fórmula, gráfico de coeficientes,
   supuestos y conclusiones). Los chequeos de robustez (HC3 vs clásico, influyentes/Huber, Ridge/Lasso, nota de la glucosa)
   pasaron al **Anexo A** al final del notebook, y la teoría larga quedó en `docs/Resumen_TP.md`.
+- Fase 2B (07/12/2026): PCA de las 6 variables continuas, ajustado solo en Train (split 80/20 estratificado, reutilizable en la Fase 3).
 
 **Resultados clave hasta ahora:**
 - Activos: 48,5% de enfermos; sedentarios: 53,3%. Diferencia −4,7 puntos (IC 95%: −5,7 a −3,8), χ² p ≈ 7·10⁻²³,
@@ -54,8 +55,10 @@ cardiovascular, una vez que tenemos en cuenta las demás características del pa
 - Regresión de la presión: R² = 0,133. Ceteris paribus suben la presión el colesterol (+4,3 y +6,3 mmHg), ser hombre (+3,3),
   el IMC (+0,75 por punto) y la edad (+0,42 por año). **`active` no se asocia con la presión** (coef. 0,10, p = 0,50):
   el posible efecto del ejercicio sobre `cardio` no parecería pasar por la presión (insumo para el DAG).
+- PCA: 3 componentes (Kaiser λ > 1) explican el 81%. PC1 (40%) = carga cardiometabólica (peso, IMC y presiones), más alta
+  en enfermos (+0,6 vs −0,6 en Test); PC2 (22%) = cuerpo vs presión; PC3 ≈ altura. Las nubes de enfermos y sanos se superponen.
 
-**Próximo paso:** Fase 2 parte B (PCA).
+**Próximo paso:** Fase 3 (torneo de modelos de clasificación).
 
 ---
 
@@ -83,6 +86,9 @@ _Tabla con cada técnica, el supuesto que necesita, cómo lo verifiqué, si se c
 | Regresión | Independencia | Durbin-Watson = 2,02 | Sí (rango 1,5 a 2,5) | Sin cambios. |
 | Regresión | Sin puntos que dominen el ajuste | Residuo estudentizado, leverage y Cook | 764 outliers, 4.493 con Cook > 4/n, pero Cook máx. 0,006 (ninguno > 0,5) | Son casos reales: no se borran. Con y sin ellos, y con Huber, las conclusiones se mantienen. |
 | Regularización | ¿Hace falta Ridge/Lasso? | RidgeCV y LassoCV sobre el modelo 1, estandarizado | No hace falta | Coeficientes casi iguales a MCO; Lasso no anula ninguna. Con 68.586 filas y 12 variables sobran datos. Se usa MCO + HC3. |
+| PCA | Variables en la misma escala | StandardScaler antes del PCA | Sí | Sin estandarizar dominaría la variable con números más grandes (presión, peso). |
+| PCA | No filtrar información de Test (data leakage) | Escalador y PCA con `fit` solo en Train; Test solo `transform` | Sí | Split 80/20 estratificado por `cardio`, `random_state=42`; se reusa en la Fase 3. |
+| PCA | Elegir cuántos componentes | Codo, Kaiser (λ > 1), varianza acumulada 70-90% | Codo poco claro; Kaiser y acumulada coinciden | 3 componentes (81%). |
 | Selección de confusores | Que la estadística alcance para elegirlos | Dos filtros: asociado con T y con Y | No alcanza | Sexo entra por teoría aunque no pasó los filtros; colesterol, glucosa y peso/IMC pueden ser **mediadores**: se decide con el DAG en la Fase 4. |
 
 ---
