@@ -1,6 +1,6 @@
 # Datos y cálculo
 numpy
-pandas
+pandas<3  # pandas 3.x lo bloquea Smart App Control de Windows
 scipy
 
 # Estadística clásica (tests, OLS, diagnósticos)
