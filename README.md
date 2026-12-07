@@ -2,7 +2,7 @@
 
 **Materia:** Estadística Avanzada y Modelos de Regresión (EAyMR 2026)
 **Autor:** Alfonso Ron
-**Web app:** _(pendiente: el link va acá apenas la publiquemos en Streamlit Community Cloud)_
+**Web app (pública):** https://alfonsoron123-tp-final-de-estad-stica-aplicada-y--appapp-nvnplq.streamlit.app/
 
 ## Pregunta de investigación
 ¿Hacer actividad física (**T = `active`**) reduce la probabilidad de tener enfermedad
