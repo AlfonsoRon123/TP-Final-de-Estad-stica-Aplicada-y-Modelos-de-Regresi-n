@@ -23,7 +23,7 @@ si se cumplió y qué hice si no se cumplió._
 
 | Técnica | Supuesto | Cómo lo chequeé | ¿Se cumple? | Decisión |
 |---|---|---|---|---|
-| | | | | |
+| Limpieza (Fase 0) | Los registros con valores imposibles se pierden al azar (MCAR) | Comparé % de `cardio` y `active` entre filas descartadas y conservadas | **No**: descartadas tienen 75% de enfermos vs 50% (más bien MAR) | Se eliminan igual (1.390 filas, 2%): no se puede recuperar el valor real y `active` está balanceada (82% vs 80%). Limitación declarada. |
 
 ## Entrada 3: Autopsia de experimentos fallidos (mínimo 2)
 _Qué probé que NO funcionó, por qué creo que falló y qué aprendí de eso._
