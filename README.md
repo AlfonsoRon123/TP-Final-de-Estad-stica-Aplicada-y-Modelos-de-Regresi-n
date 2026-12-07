@@ -2,7 +2,7 @@
 
 **Materia:** Estadística Avanzada y Modelos de Regresión (EAyMR 2026)
 **Autor:** Alfonso Ron
-**Deploy de la app:** _(pendiente: va el link cuando la publiquemos)_
+**Web app:** _(pendiente: el link va acá apenas la publiquemos en Streamlit Community Cloud)_
 
 ## Pregunta de investigación
 ¿Hacer actividad física (**T = `active`**) reduce la probabilidad de tener enfermedad
@@ -19,30 +19,41 @@ Cardiovascular Disease Dataset (Kaggle), archivo `cardio_train.csv`.
 
 ## Estructura del proyecto
 ```
-TP_Integrador_Cardio/
 ├── data/
-│   ├── raw/            datos originales, NO se modifican nunca
+│   ├── raw/            CSV original de Kaggle (NO se sube, ver data/raw/LEEME.md)
 │   └── processed/      datos limpios que genera el notebook
 ├── notebooks/
 │   └── TP_Integrador_Final.ipynb   el análisis completo, fase por fase
-├── src/                funciones reutilizables (las usan el notebook y la app)
+├── src/
+│   ├── datos.py        carga, limpieza y matriz de variables (las usan notebook, app y tests)
+│   ├── causal.py       DAG, E-value, semáforo de refutaciones, CATE de un perfil
+│   └── entrenar.py     reentrena los modelos y genera app/artefactos/
 ├── app/
-│   └── app.py          web app (Streamlit) con los 3 módulos
-├── tests/              pruebas automáticas de las funciones de src/
+│   ├── app.py          web app (Streamlit) con los 3 módulos
+│   ├── artefactos/     modelos entrenados + resultados (la app no necesita el CSV)
+│   └── requirements.txt  librerías mínimas para el deploy
+├── tests/              pruebas automáticas (pytest)
 ├── reports/figures/    gráficos exportados para las slides
 ├── slides/             presentación de la defensa oral (PDF)
 ├── BITACORA.md         diario Scrum con las 5 entradas obligatorias
-├── requirements.txt    librerías necesarias
-└── .gitignore          lo que git NO tiene que subir
+└── requirements.txt    librerías para todo el proyecto (notebook incluido)
 ```
 
-## Cómo correrlo
+## La web app
+Tres secciones, más una portada:
+1. **Explorar los datos:** distribuciones por grupo, tasa de enfermedad por categoría, correlaciones y PCA
+   (scree plot, loadings, pacientes en el plano PC1-PC2).
+2. **Riesgo de un paciente (What-Is):** se cargan los datos de una persona y el Random Forest (o la logística)
+   da su probabilidad de enfermedad, con semáforo según el umbral por costos (26%). Abajo: torneo de modelos,
+   curva ROC, importancia por permutación y odds ratios. **Simulador combinado:** para ese mismo perfil muestra
+   cuánto cambiaría el riesgo si empezara a hacer actividad física (efecto del Causal Forest).
+3. **¿Y si hace ejercicio? (What-If):** DAG, ATE con 5 métodos (ingenua, regresión, G-computation, IPW, Double ML),
+   CATE por perfil y política «a quién recomendar», semáforo de refutaciones de DoWhy, E-value y soporte común.
+
+La app **no** usa el CSV: lee `app/artefactos/modelos.joblib` y `app/artefactos/resultados.json`, que solo tienen
+modelos y resúmenes. Para regenerarlos (con el CSV en `data/raw/`):
 ```bash
-python -m venv .venv
-.venv\Scripts\activate          # en Windows
-pip install -r requirements.txt
-jupyter notebook notebooks/TP_Integrador_Final.ipynb
-streamlit run app/app.py         # para la web app
+python -m src.entrenar
 ```
 
 ## Fases (rúbrica)
