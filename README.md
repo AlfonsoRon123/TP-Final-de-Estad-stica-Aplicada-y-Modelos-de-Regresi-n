@@ -14,12 +14,7 @@
 ## Equipo y roles Scrum
 El TP se hizo de forma **individual**, así que los cuatro roles del enunciado los cubre la misma persona:
 
-| Rol | Responsable | Qué hizo en este TP |
-|---|---|---|
-| Project Lead & Scrum Master | Alfonso Ron | Partió el trabajo en sprints por fase (rebanadas verticales), definió la pregunta y lleva la `BITACORA.md`. Nada entra a `main` sin el veredicto de QA. |
-| Backend & ML / Causal Engineer | Alfonso Ron | Notebook, `src/` (limpieza, modelos, DAG, DoWhy, EconML) y artefactos serializados (`joblib`, `json`). |
-| Frontend & UI/UX Engineer | Alfonso Ron | Web app en Streamlit (`app/app.py`) con los 3 módulos. |
-| QA & Validation Engineer | Alfonso Ron | Tests con `pytest`, estilo con `ruff`, workflow **Quality Gate** en GitHub Actions y veredicto `[APROBADO]`/`[BLOQUEADO]` en cada Pull Request. |
+
 
 ## Pregunta de investigación
 ¿Hacer actividad física (**T = `active`**) reduce la probabilidad de tener enfermedad
